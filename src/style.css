@@ -339,10 +339,12 @@ kbd { font: 600 .711em Georgia, serif; padding: .11em .41em; border: 1px solid #
   .bottom p { font-size: 14px; margin: .31em auto .64em }
 }
 @media (min-aspect-ratio: 97/100) and (max-height: 420px) {
+  #flying h2 { display: none }
+  #flying { padding-bottom: max(9px, env(safe-area-inset-bottom)) }
   .side { width: min(41vw, 87vh) }
   .airmail { padding: .66em 1.04em 1.84em }
   .brand { margin-bottom: .65em }
-  .letter { line-height: 1.37 }
+  .letter { line-height: 1.33; max-height: 46vh }
   .box { min-height: 45px }
   .bottom p { margin-bottom: .38em; line-height: 1.45 }
 }
