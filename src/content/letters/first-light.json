@@ -1,0 +1,13 @@
+{
+  "id": "first-light",
+  "address": "星落岛 · 灯塔",
+  "recipient": "守灯人",
+  "body": "今晚的云很厚，渔船找不到回家的路了。请点亮塔灯吧，我们会循着那束光回来。\n还记得吗？你说过，星星会替你收信。",
+  "sender": "海上的小渔夫",
+  "mailboxId": "star",
+  "stamp": {
+    "id": "beacon",
+    "name": "灯塔之光",
+    "image": "/stamps/beacon.svg"
+  }
+}
