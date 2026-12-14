@@ -54,6 +54,15 @@ export function createWorld(canvas: HTMLCanvasElement, sky: HTMLCanvasElement, m
       frame.y + d * Math.sin(frame.elevation), frame.z + horizontal * Math.cos(frame.azimuth))
     camera.lookAt(0, frame.y, frame.z)
     camera.setViewOffset(width, height, width * (.5 - frame.u), height * (.5 - frame.v), width, height)
+    camera.updateMatrixWorld()
+  }
+
+  function preparePicking() {
+    // 跳过飞行时，同一帧内就可能有投递输入，先让射线使用抵达镜头。
+    position(postView(width / height))
+    // 即使重玩、抵达和投递都挤进两次重绘之间，也要开启新一轮点灯。
+    previous = undefined
+    dirty = true
   }
 
   function highlight(id?: string) {
@@ -162,6 +171,7 @@ export function createWorld(canvas: HTMLCanvasElement, sky: HTMLCanvasElement, m
   renderer.setAnimationLoop(draw)
   return {
     highlight,
+    preparePicking,
     dispose() {
       stopped = true
       renderer.setAnimationLoop(null)

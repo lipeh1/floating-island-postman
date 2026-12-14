@@ -34,6 +34,7 @@ function depart() {
 function arrive() {
   if (trip.phase !== 'flying') return
   trip.arrive()
+  world?.preparePicking()
   get('hint').textContent = '点选岛上的邮箱，或在下方选择投递'
   show('choosing')
   focus(boxes[0]!.id)

@@ -50,6 +50,26 @@ test('模型加载失败后能原地重试', async ({ page }) => {
   await expect(page.locator('#depart')).toBeVisible()
 })
 
+test('跳过飞行后的同一帧使用投递镜头拾取', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.locator('#depart')).toBeVisible()
+  await page.evaluate(() => {
+    document.getElementById('depart')!.click()
+    const canvas = document.getElementById('world')!
+    for (const type of ['pointerdown', 'pointerup']) {
+      canvas.dispatchEvent(new PointerEvent(type, { clientX: 440, clientY: 433, isPrimary: true, button: 0 }))
+    }
+  })
+  await expect(page.locator('#hint')).toContainText('五角星')
+  await page.locator('#star').click()
+  await expect(page.locator('#again')).toBeVisible()
+  await page.evaluate(() => {
+    for (const id of ['again', 'depart', 'star']) document.getElementById(id)!.click()
+  })
+  await expect(page.locator('#reward')).toBeVisible()
+  await expect(page.locator('#reward')).toContainText('已收集邮戳')
+})
+
 test.describe('窄屏触摸', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
   test('减少动态效果，点击岛上的两只邮箱', async ({ page }) => {
