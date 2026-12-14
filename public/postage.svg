@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 184" width="240" height="184">
+  <title>云端邮局 · 航空邮票</title>
+  <defs>
+    <linearGradient id="sky" x2=".2" y2="1">
+      <stop stop-color="#294978"/><stop offset=".57" stop-color="#68a9be"/><stop offset="1" stop-color="#f6ce9b"/>
+    </linearGradient>
+    <path id="wave" d="M3 67q21-14 42-1t42 0 42 0"/>
+    <path id="cloud" d="M132 108q3-8 13-7 6-17 20-13 9 2 13 13 13-2 16 7"/>
+  </defs>
+  <g transform="rotate(7 167 83)">
+    <path fill="#faf0d1" stroke="#e7d8bb" d="M109 13h115v143H109z"/>
+    <path fill="none" stroke="#fff8e6" stroke-width="8" stroke-dasharray="6 5" d="M109 13h115v143H109z"/>
+    <path fill="url(#sky)" d="M115 19h103v131H115z"/>
+    <circle cx="183" cy="66" r="21" fill="#ffbf76"/>
+    <g fill="#fff4d1">
+      <path d="m143 34 1 5 5 1-5 1-1 5-1-5-5-1 5-1m54-3 1 3 3 1-3 1-1 3-1-3-3-1 3-1m-26-16 1 3 3 1-3 1-1 3-1-3-3-1 3-1"/>
+      <use href="#cloud" x="-13" y="1"/><use href="#cloud" x="23" y="-11"/>
+    </g>
+    <path fill="#345774" d="M115 126q15-7 36-4t34-2 33-3v33H115z"/>
+    <path fill="none" stroke="#fff2cf" stroke-width="2" d="M124 133h22m4 0h13m-33 7h21m39-13h22m-16 6h9"/>
+    <path fill="#fff7dd" d="m126 65 75-25-34 51-12-19z"/>
+    <path fill="#b35b44" d="m139 68 62-28-46 32-10 14z"/>
+    <path fill="#f59967" d="m145 86 4-16 52-30z"/>
+    <path fill="#d8a460" d="m155 72 12 19 2-12z"/>
+  </g>
+  <g fill="none" stroke="#3c5167" stroke-width="2.7" opacity=".65" transform="rotate(-12 90 86)">
+    <use href="#wave"/><use href="#wave" y="11"/><use href="#wave" y="22"/>
+    <circle cx="163" cy="81" r="39"/><circle cx="163" cy="81" r="32" stroke-width="1.5"/>
+    <path d="M131 71h64m-64 20h64"/>
+    <g fill="#354d66" stroke="none" text-anchor="middle">
+      <text x="163" y="86" font-size="15" font-family="serif">07 · 18</text>
+      <text x="163" y="65" font-size="12" font-weight="bold" font-family="serif">POST</text>
+      <path d="m163 95 2 4 5 1-4 3 1 5-4-3-4 3 1-5-4-3 5-1z"/>
+    </g>
+  </g>
+</svg>
