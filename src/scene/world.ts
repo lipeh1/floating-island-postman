@@ -64,9 +64,12 @@ export function createWorld(canvas: HTMLCanvasElement, sky: HTMLCanvasElement, m
 
   function draw(now: number) {
     if (stopped) return
+    const phase = controls.phase()
+    // 高刷新率屏幕上，读信和回执的缓慢漂浮无需每帧重绘。
+    const fps = phase === 'flying' || waitingForLight ? 60 : 30
+    if (phase === previous && !dirty && now - last < 1000 / fps - 1) return
     const dt = Math.min(.25, Math.max(0, (now - last) / 1000))
     last = now
-    const phase = controls.phase()
     const still = reduced.matches
     if (phase !== previous) {
       dirty = true
