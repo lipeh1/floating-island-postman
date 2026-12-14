@@ -1,0 +1,11 @@
+node_modules/
+dist/
+.idea/
+*.blend[0-9]*
+.DS_Store
+*.log
+.env*
+.vercel/
+.local/
+test-results/
+playwright-report/
