@@ -11,6 +11,7 @@ export interface Letter {
   recipient: string
   body: string
   sender: string
+  reply?: string
   mailboxId: string
   stamp: { id: string; name: string; image: string }
 }
@@ -43,7 +44,9 @@ export function validateMail(mail: readonly Letter[], destinations: readonly Mai
     if (!/^\/stamps\/[a-z0-9-]+\.svg$/.test(letter.stamp.image)) {
       throw new Error('邮戳资源路径无效')
     }
-    for (const text of [letter.address, letter.recipient, letter.body, letter.sender, letter.stamp.name]) {
+    const fields = [letter.address, letter.recipient, letter.body, letter.sender, letter.stamp.name]
+    if (letter.reply !== undefined) fields.push(letter.reply)
+    for (const text of fields) {
       if (typeof text !== 'string' || !text.trim()) throw new Error('信件内容缺失')
     }
   }

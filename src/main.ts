@@ -123,6 +123,7 @@ async function start() {
       document.querySelectorAll('[data-field="' + key + '"]').forEach(el => { el.textContent = letter[key] })
     }
     get('clue').textContent = letter.body.trim().split('\n').at(-1)!
+    get('reply').textContent = letter.reply ?? '灯塔亮了，岛上也亮起了灯。'
     const stamp = get<HTMLImageElement>('stamp')
     stamp.alt = letter.stamp.name + '纪念邮戳'
     stamp.src = letter.stamp.image
