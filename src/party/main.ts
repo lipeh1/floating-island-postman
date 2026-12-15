@@ -1,14 +1,17 @@
 import { fullscreen } from '../viewport'
 import './style.css'
+import './modes.css'
 import { gamePath } from '../paths'
 import { companions } from '../content/party'
 import { animals, weatherAt, type Animal } from '../game/archipelago'
+import type { Mode } from '../game/contests'
 import { interaction } from '../game/party'
 import { codePattern, cleanName } from '../game/partyProtocol'
 import { createPartyScene } from '../scene/partyScene'
 import { createSound } from '../sound'
 import { byId, controls } from './controls'
 import { hud } from './hud'
+import { manual, modePicker } from './modes'
 import { online, practice, type Profile, type Session } from './session'
 
 fullscreen(byId('expand'))
@@ -27,6 +30,7 @@ let session: Session | undefined
 let scene: Awaited<ReturnType<typeof createPartyScene>> | undefined
 let cancel: (() => void) | undefined
 let choice: Animal = 'penguin'
+let mode: Mode = 'rescue'
 let customName = ''
 let toastTimer = 0
 let frame = 0
@@ -63,8 +67,25 @@ const pad = controls(() => view === 'match' && !modal() && !document.hidden, () 
 })
 
 function profile(): Profile {
-  return { name: customName || companions[choice].name, animal: choice }
+  return { name: customName || companions[choice].name, animal: choice, mode }
 }
+
+const picker = modePicker(selected => {
+  mode = selected
+  picker.display(mode)
+  play('turn')
+  if (!session || session.host !== session.me) return
+  if (session.code) session.choose?.(mode)
+  else enter(practice(profile()))
+})
+picker.display(mode)
+function pickRound() {
+  if (!session || session.host !== session.me || session.game.phase === 'play') return
+  pad.reset()
+  picker.choose(session.game.mode)
+}
+byId('roomMode').onclick = pickRound
+byId('another').onclick = pickRound
 
 function select(animal: Animal) {
   choice = animal
@@ -197,8 +218,7 @@ byId('exit').onclick = () => {
 }
 byId('quit').onclick = leave
 byId('help').onclick = () => {
-  byId('manualNote').textContent = !session ? '点房间码邀请朋友。单人练习有电脑伙伴帮忙，至少三颗星要自己送。'
-    : session.code ? '联机时计时会继续。点房间码即可邀请朋友。' : '练习已暂停。电脑伙伴会帮忙，至少三颗星要自己送。'
+  manual(session?.game.mode ?? mode, session)
   open('manual')
 }
 for (const button of document.querySelectorAll<HTMLButtonElement>('.dismiss')) {
@@ -254,7 +274,11 @@ window.addEventListener('keydown', e => {
     else if (e.key === 'ArrowLeft') rotate(-1)
     else if (e.key === 'Enter' && e.target === document.body) byId('create').click()
   } else if (view === 'match') {
-    if (e.key === 'Escape') byId('exit').click()
+    if (e.key === 'Escape') {
+      // 同一次按键的默认操作会把刚打开的原生对话框再次关掉。
+      e.preventDefault()
+      byId('exit').click()
+    }
     if (e.key === 'Enter' && e.target === document.body && session?.game.phase === 'lobby') byId('start').click()
   }
 })
@@ -278,7 +302,7 @@ function tick(now: number) {
     if (session.code || !modal()) session.update(dt, pad.read)
     display.draw(session, now)
   }
-  scene!.draw(now, choice, session?.game, session?.local)
+  scene!.draw(now, choice, mode, session?.game, session?.local)
   frame = requestAnimationFrame(tick)
 }
 

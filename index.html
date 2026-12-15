@@ -4,10 +4,10 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
     <meta name="theme-color" content="#69cbf9" />
-    <meta name="description" content="加入浮岛生存派对！变身小动物，和朋友一起躲龙卷风、骑云鲸、运星星，守住云海上最后的灯塔。" />
+    <meta name="description" content="和朋友一起上岛！合力点亮灯塔、冲刺抢皇冠、泼彩争地盘或穿越云环。2–8 人联机，也能和电脑伙伴练习。" />
     <link rel="icon" href="/party/icon.svg" />
     <link rel="preload" href="/models/party.glb" as="fetch" crossorigin />
-    <title>浮岛生存派对 · 一起守护灯塔</title>
+    <title>浮岛生存派对 · 和朋友一起上岛</title>
   </head>
   <body data-view="loading">
     <canvas id="day" aria-hidden="true"></canvas>
@@ -24,7 +24,8 @@
       <section id="home" aria-label="派对大厅" hidden>
         <div class="welcome">
           <h1><img src="/party/title.svg" alt="浮岛生存派对" width="568" height="336" /></h1>
-          <p class="promise"><svg aria-hidden="true" class="icon icon-crew"><use href="/party/ui.svg#crew"/></svg>2–8 人 <i></i> 3 分钟 <i></i> 合作生存</p>
+          <div id="homeModes" role="group" aria-label="选择玩法"></div>
+          <p class="promise"><svg aria-hidden="true" class="icon icon-crew"><use href="/party/ui.svg#crew"/></svg>2–8 人 <i></i><span id="duration"></span><i></i><span id="goal" role="status"></span></p>
         </div>
         <nav class="modes" aria-label="开始游戏">
           <button class="gold" id="create"><svg aria-hidden="true" class="icon icon-add"><use href="/party/ui.svg#add"/></svg><span id="createText">创建房间</span><svg aria-hidden="true" class="icon icon-next"><use href="/party/ui.svg#next"/></svg></button>
@@ -39,21 +40,23 @@
           <button id="next" class="circle" aria-label="下一个角色"><svg aria-hidden="true" class="icon icon-next"><use href="/party/ui.svg#next"/></svg></button>
           <div id="animal" role="status"></div>
         </div>
-        <a id="story" class="chip" href="%BASE_URL%postman/"><img src="/envelope.svg" alt="" width="35" height="27" />浮岛邮差<svg aria-hidden="true" class="icon icon-next"><use href="/party/ui.svg#next"/></svg></a>
       </section>
 
       <section id="match" aria-label="浮岛" hidden>
         <div id="lobby" hidden>
-          <div class="room-sign chip"><svg aria-hidden="true" class="icon icon-crew"><use href="/party/ui.svg#crew"/></svg><b id="crewCount"></b><span>等待伙伴上岛</span></div>
+          <div class="room-sign chip">
+            <svg aria-hidden="true" class="icon icon-crew"><use href="/party/ui.svg#crew"/></svg><b id="crewCount"></b>
+            <button id="roomMode"><img id="roomIcon" alt="" /><span id="roomName"></span><b id="switchMode">更换</b></button>
+          </div>
           <div id="launch">
-            <p>每场点亮一盏灯，守到救援船抵达</p>
+            <p id="roomGoal"></p>
             <button id="start" class="gold"><svg aria-hidden="true" class="icon icon-start"><use href="/party/ui.svg#start"/></svg>开始派对</button>
             <strong id="guest">等待房主开始</strong>
           </div>
         </div>
         <div id="hud" hidden>
           <div class="mission">
-            <div class="meter chip"><svg aria-hidden="true" class="icon icon-star"><use href="/party/ui.svg#star"/></svg><strong id="score"></strong><span class="divider"></span><svg aria-hidden="true" class="icon icon-clock"><use href="/party/ui.svg#clock"/></svg><strong id="timer"></strong></div>
+            <div class="meter chip"><svg id="scoreStar" aria-hidden="true" class="icon icon-star"><use href="/party/ui.svg#star"/></svg><img id="scoreIcon" hidden alt="" /><strong id="score"></strong><span class="divider"></span><svg aria-hidden="true" class="icon icon-clock"><use href="/party/ui.svg#clock"/></svg><strong id="timer"></strong></div>
             <p class="cue" id="objective"></p>
             <p class="cue" id="announcement" role="status" hidden></p>
           </div>
@@ -85,6 +88,7 @@
 
       <button id="invite" class="chip" title="复制邀请链接" hidden><span>房间</span><b id="code"></b><svg aria-hidden="true" class="icon icon-copy"><use href="/party/ui.svg#copy"/></svg></button>
       <div id="tools" hidden>
+        <a id="story" class="chip" href="%BASE_URL%postman/"><img src="/envelope.svg" alt="" width="35" height="27" />浮岛邮差<svg aria-hidden="true" class="icon icon-next"><use href="/party/ui.svg#next"/></svg></a>
         <button id="expand" class="circle" aria-label="横屏全屏" hidden><svg class="icon" viewBox="0 0 32 32" aria-hidden="true"><path d="M5 12V5h7m8 0h7v7m0 8v7h-7m-8 0H5v-7" /></svg></button>
         <button id="help" class="circle" aria-label="玩法说明" title="玩法说明"><svg aria-hidden="true" class="icon icon-help"><use href="/party/ui.svg#help"/></svg></button>
         <button id="sound" class="circle" aria-label="音效" aria-pressed="true"><svg aria-hidden="true" class="icon icon-sound"><use href="/party/ui.svg#sound"/></svg><svg aria-hidden="true" class="icon icon-mute"><use href="/party/ui.svg#mute"/></svg></button>
@@ -125,16 +129,21 @@
         <input id="shareText" aria-label="邀请链接" readonly />
         <button id="selectLink">选中链接</button>
       </dialog>
+      <dialog id="modes" aria-labelledby="modesTitle">
+        <button type="button" class="circle dismiss" aria-label="关闭"><svg aria-hidden="true" class="icon"><use href="/party/ui.svg#close"/></svg></button>
+        <h2 id="modesTitle">下一局玩什么？</h2>
+        <div id="modeList" role="group" aria-label="更换玩法"></div>
+      </dialog>
       <dialog id="manual" aria-labelledby="helpTitle">
         <button type="button" class="circle dismiss" aria-label="关闭"><svg aria-hidden="true" class="icon icon-close"><use href="/party/ui.svg#close"/></svg></button>
         <h2 id="helpTitle">一起守住灯塔</h2>
-        <p>碰到星星就能带走，走进北边灯塔的金圈自动交付。每 30 秒开启一盏新灯，漏掉的星星可以补送，额外运星能回血。</p>
-        <p><b>三分钟内点亮六盏灯，守到救援船靠岸。</b>落水或被淹太久会掉一颗心。靠近倒地伙伴，按互动救起。全队倒下就会失败。</p>
+        <p id="helpIntro"></p>
+        <p><b id="helpRule"></b></p>
         <ul>
           <li><svg aria-hidden="true" class="icon icon-pin"><use href="/party/ui.svg#pin"/></svg>方向键或 WASD 移动，触屏拖左侧摇杆</li>
           <li><svg aria-hidden="true" class="icon icon-jump"><use href="/party/ui.svg#jump"/></svg>空格跳跃，Shift 冲刺可以撞开伙伴</li>
-          <li><svg aria-hidden="true" class="icon icon-use"><use href="/party/ui.svg#use"/></svg>E 搬放木箱、抓住绳桩、救队友</li>
-          <li><svg aria-hidden="true" class="icon icon-star"><use href="/party/ui.svg#star"/></svg>联机时，靠近前方空手的队友，按 E 或点「传星」。接力送到金圈多算一颗星。</li>
+          <li><svg aria-hidden="true" class="icon icon-use"><use href="/party/ui.svg#use"/></svg><span id="helpSkill"></span></li>
+          <li id="helpRelay"><svg aria-hidden="true" class="icon icon-star"><use href="/party/ui.svg#star"/></svg>联机时，靠近前方空手的队友，按 E 或点「传星」。接力送到金圈多算一颗星。</li>
           <li><svg aria-hidden="true" class="icon icon-emote"><use href="/party/ui.svg#emote"/></svg>按 Q 或点笑脸发出表情</li>
         </ul>
         <p id="manualNote">点击房间码邀请朋友。单人练习自带一名电脑伙伴，它会留给你至少三颗星。</p>
@@ -158,6 +167,7 @@
         <p id="savedPhoto" role="status" hidden></p>
         <p id="summary"></p>
         <ol id="achievements"></ol>
+        <button class="text-button" id="another">换个玩法</button>
         <div class="row">
           <button id="return">回到首页</button>
           <button class="gold" id="again">再来一局</button>

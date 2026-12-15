@@ -3,13 +3,14 @@ import {
   AdditiveBlending, CircleGeometry, DoubleSide, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial,
   OrthographicCamera, PointLight, RingGeometry, Vector3,
 } from 'three'
-import { crewColors, reactions } from '../content/party'
+import { crewColors, inkColors, reactions } from '../content/party'
 import { gamePath } from '../paths'
 import {
-  dock, floorY, hexes, highGround, posts, tileAt, tileY, weatherAt, type Point, type Weather,
+  distance, dock, floorY, hexes, highGround, posts, tileAt, tileY, weatherAt, type Point, type Weather,
 } from '../game/archipelago'
 import { ground, interaction, lightProgress, RELAY_TIME, type Player, type World } from '../game/party'
 import { circle, glow, makeActor, shadow, type Copy } from './partyAssets'
+import { contestBoard } from './contestBoard'
 
 function at(group: Group, point: Point, y: number) {
   group.position.set(point.x, y, point.z)
@@ -28,9 +29,18 @@ function hexTile(copy: Copy, index: number, point: Point) {
   outline.position.y = .026
   outline.rotation.x = -Math.PI / 2
   group.add(overlay, outline)
-  function update(w: Weather, time: number) {
+  function update(w: Weather, time: number, game: World, self: number) {
     group.position.y = tileY(index, w)
     group.visible = group.position.y > -3
+    if (game.mode === 'paint') {
+      const owner = game.contest.tiles[index]!
+      overlay.visible = true
+      outline.visible = !!owner
+      overlay.material.color.set(owner ? inkColors[owner - 1]! : '#efe9da')
+      overlay.material.opacity = owner ? .88 : .68
+      outline.material.color.set(owner === self ? '#fffef1' : inkColors[owner - 1] ?? '#fff')
+      return
+    }
     const fracture = w.broken.includes(index)
     const tide = w.event === 'tide' && highGround.includes(index)
     outline.visible = overlay.visible = w.age < 26 && (fracture || tide)
@@ -100,6 +110,7 @@ function participant(copy: Copy, parent: HTMLElement, player: Player) {
   const labels = actorLabel(parent)
   const ink = crewColors[id - 1]!
   labels.el.style.setProperty('--ink-player', ink)
+  labels.el.style.setProperty('--my-ink', inkColors[id - 1]!)
   const spot = shadow(1.7, 1.34)
   const selection = circle(.78, ink, .098)
   const power = circle(.83, '#00ffff')
@@ -141,7 +152,9 @@ function participant(copy: Copy, parent: HTMLElement, player: Player) {
     spot.material.opacity = .4 / (1 + Math.max(0, p.y - y))
     const level = Math.max(y + .074, w.water + .026, p.y - .27)
     selection.position.set(x, level, z)
-    selection.visible = self && !!p.hp
+    selection.visible = (self || game.mode !== 'rescue') && !!p.hp
+    selection.material.color.set(game.mode === 'paint' && self ? '#ffffff' : ink)
+    selection.material.opacity = self ? 1 : .72
     power.visible = p.shield > game.time || p.boost > game.time
     power.position.set(x, level + .024, z)
     power.material.color.set(p.shield > game.time ? '#faffff' : '#65ffff')
@@ -175,9 +188,17 @@ function participant(copy: Copy, parent: HTMLElement, player: Player) {
       spark.position.copy(item.position)
       spark.scale.setScalar(arc ? 2.8 : 2)
     }
-    coord.set(x, view.position.y + (carrying ? 2.852 : p.hp ? 2.084 : 1.264), z).project(camera)
+    const crowned = p.id === game.contest.owner
+    const crowded = game.mode !== 'rescue' && game.players.some(q => q.id !== id && q.online && distance(p, q) < 2.38)
+    const below = self && !crowned && crowded
+    const head = crowned ? 3.45 : carrying ? 2.92 : p.hp ? 2.084 : 1.264
+    coord.set(x, view.position.y + (below ? -.86 : head), z).project(camera)
     labels.el.style.transform = 'translate3d(' + Math.round((coord.x + 1) * viewport.width / 2) + 'px,' +
-      Math.round((1 - coord.y) * viewport.height / 2) + 'px,0) translate(-50%,-100%)'
+      Math.max(23, Math.min(viewport.height - 24, Math.round((1 - coord.y) * viewport.height / 2))) +
+      'px,0) translate(-50%,' + (below ? '0' : '-100%') + ')'
+    labels.el.classList.toggle('crowded', crowded && !self && !crowned)
+    labels.el.classList.toggle('below', below)
+    labels.el.classList.toggle('holder', crowned)
     labels.el.classList.toggle('self', self)
     labels.el.classList.toggle('receiver', p.id === receiver)
     const title = (p.bot ? '电脑·' : '') + p.name
@@ -221,6 +242,8 @@ function lighthouse(copy: Copy) {
 
 export function partyBoard(copy: Copy, labels: HTMLElement) {
   const root = new Group()
+  const contest = contestBoard(copy, labels)
+  root.add(contest.root)
   const tiles = hexes.map((point, i) => hexTile(copy, i, point))
   root.add(...tiles.map(t => t.group))
   const tower = lighthouse(copy)
@@ -290,14 +313,17 @@ export function partyBoard(copy: Copy, labels: HTMLElement) {
     const w = weatherAt(game)
     const flood = w.event === 'tide'
     const dark = w.event === 'night' && !game.repaired
-    const finished = game.phase === 'win'
+    const rescue = game.mode === 'rescue'
+    const finished = rescue && game.phase === 'win'
+    contest.update(game, local, camera, t)
+    tower.root.visible = bank.visible = target.visible = gem.visible = halo.visible = rescue
     const lit = game.goal > 0 ? Math.min(1, game.total / game.goal) : .45
     const fog = finished ? .68 : dark ? w.intensity * .92 : .09 * lit
     const progress = lightProgress(game)
     lamps.forEach(({ post, mat, shine }, index) => {
       const active = !dark && index < progress.lit
       post.position.y = tileY(tileAt(post.position), w)
-      post.visible = post.position.y > -1
+      post.visible = rescue && post.position.y > -1
       mat.color.setScalar(active ? 1 : .095)
       mat.emissive.set(active ? '#ffa924' : '#000000')
       mat.emissiveIntensity = 1.55
@@ -305,7 +331,7 @@ export function partyBoard(copy: Copy, labels: HTMLElement) {
     })
     torch.position.set(local.x, local.y + 2.5, local.z)
     torch.intensity = dark ? w.intensity * 11 : 0
-    tiles.forEach(tile => tile.update(w, t))
+    tiles.forEach(tile => tile.update(w, t, game, local.id))
     tower.root.position.y = tileY(1, w)
     tower.power(finished ? 1.56 : dark ? .04 : lit + .147)
     const height = tileY(1, w)
@@ -318,7 +344,7 @@ export function partyBoard(copy: Copy, labels: HTMLElement) {
     halo.material.opacity = local.star ? .99 : .42
     for (const { o, post } of markers) {
       at(o, post, tileY(tileAt(post), w))
-      o.visible = o.position.y > -2
+      o.visible = rescue && o.position.y > -2
       o.children[1]!.position.y = .07
       o.children[1]!.visible = w.event === 'twister' && w.age < 26
     }

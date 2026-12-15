@@ -4,6 +4,7 @@ import {
   Scene, Vector2, Vector3, WebGLRenderer,
 } from 'three'
 import { animals, type Animal } from '../game/archipelago'
+import type { Mode } from '../game/contests'
 import type { Player, World } from '../game/party'
 import { makeActor, partyAssets, shadow, type Copy } from './partyAssets'
 import { frontIsland, partyBoard } from './partyBoard'
@@ -19,6 +20,17 @@ const marks = [
 
 function cast(copy: Copy) {
   const root = frontIsland(copy)
+  const crown = copy('Crown')
+  const pail = copy('InkPail')
+  const ring = copy('SunGate')
+  root.add(crown, pail, ring)
+  crown.scale.setScalar(.86)
+  crown.rotation.set(-.17, .04, -.14)
+  pail.scale.setScalar(.75)
+  pail.position.set(-1.76, .02, 1.44)
+  ring.scale.setScalar(1.34)
+  ring.position.set(-.36, 1.65, .23)
+  ring.rotation.x = -.18
   const actors = animals.map((animal, i) => {
     const actor = makeActor(copy, animal)
     const holder = new Group()
@@ -40,7 +52,12 @@ function cast(copy: Copy) {
     if (!hit) return
     return actors.find(a => a.holder.getObjectById(hit.object.id))?.animal
   }
-  function update(selected: Animal, t: number, dt: number, reduced: boolean) {
+  function update(selected: Animal, mode: Mode, t: number, dt: number, reduced: boolean) {
+    crown.visible = mode === 'crown'
+    pail.visible = mode === 'paint'
+    ring.visible = mode === 'race'
+    crown.position.set(-.36, (selected === 'bunny' ? 3.19 : 2.65) + .053 * Math.sin(t * 2.5), 1.23)
+    pail.rotation.y = -.2 + Math.sin(t * 1.6) * .16
     if (chosen !== selected) {
       const first = actors.find(p => p.animal === chosen)!
       const next = actors.find(p => p.animal === selected)!
@@ -107,6 +124,7 @@ export async function createPartyScene({ canvas, day, night, labels, lost }: Vie
   let ratio = viewport.width / viewport.height
   let lastHome = false, prev = 0, shadowTime = -1, dirty = true
   let choice: Animal | undefined
+  let selection: Mode | undefined
   let slide = 0
   const nightHue = new Color('#426baf')
   const dayHue = new Color('#caf9ff')
@@ -157,17 +175,18 @@ export async function createPartyScene({ canvas, day, night, labels, lost }: Vie
       sun.shadow.camera.updateProjectionMatrix()
     }
   }
-  function draw(now: number, selected: Animal, game?: World, player?: Player) {
+  function draw(now: number, selected: Animal, mode: Mode, game?: World, player?: Player) {
     const home = !game || !player
-    if (!dirty && selected === choice && home === lastHome) {
+    if (!dirty && selected === choice && selection === mode && home === lastHome) {
       if (home && reduced.matches) return
       if (now - prev < (home ? 32 : 15)) return
     }
     choice = selected
+    selection = mode
     const dt = Math.min(.125, (now - prev) / 1000)
     const t = reduced.matches ? 0 : now / 1000
     prev = now
-    const winner = game?.phase === 'win'
+    const winner = game?.phase === 'win' && game.mode === 'rescue'
     frameCamera(home, player, dt, winner, game?.phase === 'play')
     menu.root.visible = home
     stage.root.visible = !home && !winner
@@ -177,7 +196,7 @@ export async function createPartyScene({ canvas, day, night, labels, lost }: Vie
     let dark = 0
     if (home) {
       if (!lastHome) stage.clear()
-      menu.update(selected, t, dt, reduced.matches)
+      menu.update(selected, mode, t, dt, reduced.matches)
     } else if (winner) {
       dark = .64
       finale.update(game, t, reduced.matches)

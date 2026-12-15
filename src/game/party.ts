@@ -297,8 +297,10 @@ export function move(world: World, p: Player, input: Input, w: Weather, dt = STE
       p.vx = 12 * Math.sin(p.yaw)
       p.vz = 12 * Math.cos(p.yaw)
     } else {
-      const slow = world.contest.owner === p.id || crateAt(world, p)
-      const speed = (slow ? 3.45 : p.boost > t ? 7.1 : 4.65) * (p.wet > 0 ? .84 : 1)
+      const holder = world.contest.owner === p.id
+      const normal = holder || crateAt(world, p) ? 3.45 : 4.65
+      const fast = holder ? 5.84 : 7.1
+      const speed = (p.boost > t && !crateAt(world, p) ? fast : normal) * (p.wet > 0 ? .84 : 1)
       let vx = dir.x * speed
       let vz = dir.z * speed
       if (w.event === 'twister' && w.active && p.shield < t) {

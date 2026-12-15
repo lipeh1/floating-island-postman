@@ -5,7 +5,8 @@ export const modes = ['rescue', 'crown', 'paint', 'race'] as const
 export type Mode = typeof modes[number]
 export const roundSeconds = { rescue: LENGTH, crown: 90, paint: 75, race: 90 }
 export const crownSeconds = 30
-const course = [7, 0, 5, 2, 11, 18, 13, 16]
+export const course = [7, 0, 5, 2, 11, 18, 13, 16]
+export const windPads = [3, 6, 12, 15].map(i => hexes[i]!)
 export const laps = 2
 export const gateCount = course.length * laps
 export const highGate = (passed: number) => passed % 4 === 2
@@ -108,6 +109,9 @@ function paint(world: World, runners: Player[]) {
 export function resolveContest(world: World, runners: Player[]) {
   let finished = world.time >= roundSeconds[world.mode]
   if (world.mode === 'crown') {
+    for (const p of runners) {
+      if (p.y < .3 && windPads.some(point => distance(p, point) < 1.13)) p.boost = world.time + 1.25
+    }
     if (!world.contest.owner) {
       const center = hexes[9]!
       const nearest = runners.filter(p => distance(p, center) < 1 && p.y < 1.3)
@@ -160,6 +164,7 @@ export function contestBot(world: World, p: Player): Input {
     const rivals = world.players.filter(q => q.id !== p.id && q.online)
     const clearance = (point: Point) => Math.min(20, ...rivals.map(q => distance(q, point)))
     const escape = (point: Point) => clearance(point) - distance(point, p) * .37 - distance(point, hexes[9]!) * .12
+      + (windPads.includes(point) && distance(point, p) > 2.9 ? 2.1 : 0)
     for (const h of hexes) if (escape(h) > escape(target)) target = h
     speed = .93
     use = clearance(p) < 2.1 && p.shield <= time

@@ -50,6 +50,21 @@ describe('皇冠追逐', () => {
     expect(world.contest.owner).toBe(0)
   })
 
+  it('持冠者可以踩箭头短暂加速，离开后恢复较慢的步速', () => {
+    const { world, one } = begin('crown')
+    world.contest.owner = one.id
+    Object.assign(one, hexes[3])
+    advance(world, new Map())
+    expect(one.boost).toBeGreaterThan(1)
+    Object.assign(one, { x: -3, z: 0 })
+    const run = new Map([[one.id, { x: 1, z: 0 }]])
+    for (let i = 0; i < 12; i++) advance(world, run)
+    expect(one.vx).toBeGreaterThan(5)
+    world.time = 2
+    for (let i = 0; i < 12; i++) advance(world, run)
+    expect(one.vx).toBeLessThan(4)
+  })
+
   it('累计持有三十秒提前结束，结算不会随退房或重复指令改变', () => {
     const { world, one } = begin('crown')
     world.contest.owner = one.id

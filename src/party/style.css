@@ -123,18 +123,19 @@ button:active, a:active { transform: translateY(3px); filter: brightness(.98) }
 .welcome {
   bottom: 46.5%;
   flex-direction: column;
-  gap: 1.45cqh;
-  width: min(37cqw, 66cqh, 620px);
+  gap: 1.4cqh;
+  width: min(36cqw, 58cqh, 540px);
   pointer-events: none;
 }
 h1 { width: 100%; line-height: 0; filter: drop-shadow(0 7px 2px #08436727) }
-h1 img { width: 100%; height: auto }
+h1 img { width: 100%; height: auto; max-height: 32cqh; object-fit: contain }
 .promise {
   display: flex;
   align-items: center;
   justify-content: center;
   gap: .66em;
-  font-size: clamp(13px, min(1.23cqw, 2.16cqh), 20px);
+  font-size: clamp(12px, min(1.08cqw, 1.85cqh), 17px);
+  white-space: nowrap;
   letter-spacing: .046em;
   color: #fffefa;
   padding: .43em 1.26em .49em;
@@ -214,6 +215,13 @@ h1 img { width: 100%; height: auto }
   border-width: 2.5px;
   box-shadow: 0 3px var(--ink), 0 7px #18447917;
 }
+body:not([data-view=home]) #story { display: none }
+@container game (min-aspect-ratio: 109/100) {
+  #tools #story { position: relative; left: auto; right: auto; top: auto; align-self: center }
+}
+@container game (max-aspect-ratio: 108/100) {
+  #tools #story { position: fixed }
+}
 #story img { object-fit: contain; transform: rotate(-8deg) }
 #story .icon { width: .8em }
 #invite b, .meter, #room, #timer { font-family: "Trebuchet MS", "Microsoft YaHei", system-ui, sans-serif; font-weight: 900; font-variant-numeric: tabular-nums }
@@ -274,9 +282,9 @@ h1 img { width: 100%; height: auto }
   text-align: center;
 }
 .room-sign, .mission { top: var(--top) }
-.room-sign { gap: .64em; border: 2px solid var(--ink); font-size: 16px; min-height: 44px }
+.room-sign { gap: .52em; padding-right: 4px; border: 2px solid var(--ink); font-size: 16px; min-height: 44px }
 .room-sign b { font-size: 19px }
-.room-sign span { font-size: 14px; font-weight: 700; color: #286083 }
+.room-sign span { font-size: 14px; font-weight: 900; color: #163754 }
 #launch {
   bottom: var(--bottom);
   display: flex;
@@ -488,7 +496,7 @@ body[data-finish=win] #savePhoto { display: inline-flex }
   .cue { margin: 0; padding: 0 0 0 1em; background: transparent; border-left: 1px solid #ffffff69; border-radius: 0 }
 }
 @container game (min-aspect-ratio: 109/100) and (max-width: 1050px) {
-  .modes { width: 35cqw }
+  .modes { width: 36cqw }
   .modes button { font-size: 14px }
   .modes #create { font-size: 21px }
   .modes button .icon { width: 1.12em }
@@ -620,7 +628,9 @@ body[data-finish=win] #savePhoto { display: inline-flex }
 }
 @container game (min-aspect-ratio: 109/100) and (max-height: 625px) {
   main { --top: max(10px, var(--inset-top)); --frame: 14px; --bottom: max(15px, var(--inset-bottom)) }
-  .welcome { gap: 1cqh; width: min(37cqw, 56cqh); bottom: 48% }
+  main { --title-x: max(21.7%, calc(min(19.5cqw, 35.5cqh) + var(--inset-left) + 4px)) }
+  .welcome { gap: 1.6cqh; width: min(39cqw, 71cqh); bottom: 46% }
+  .welcome h1 img { max-height: 27cqh }
   .promise { font-size: clamp(10px, 2.26cqh, 14px); padding: .25em .9em; gap: .46em; letter-spacing: 0 }
   .modes { width: min(34.6cqw, 64cqh); gap: 12px 4%; top: 57% }
   .modes button { min-height: clamp(39px, 8.9cqh, 49px); font-size: clamp(12px, 2.94cqh, 16px); border-width: 2px; border-radius: 15px }
@@ -654,7 +664,8 @@ body[data-finish=win] #savePhoto { display: inline-flex }
 @container game (min-aspect-ratio: 109/100) and (max-height: 380px) {
   .modes button .icon:not(.icon-next) { display: none }
   #animal { display: none }
-  .modes { top: 55% }
+  .modes { top: 57% }
+  .welcome h1 img { max-height: 23cqh }
   .modes #create { min-height: 42px }
   .modes button { min-height: 42px }
 }
