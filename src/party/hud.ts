@@ -5,7 +5,10 @@ import type { createSound } from '../sound'
 import { byId } from './controls'
 import type { Session } from './session'
 
-const actions = { revive: '救起', pass: '传星', take: '搬箱', put: '放下', hook: '抓紧', unhook: '松手', none: '互动' }
+const actions = {
+  revive: '救起', pass: '传星', take: '搬箱', put: '放下', hook: '抓紧', unhook: '松手', none: '互动',
+  guard: '护冠', chase: '追击', splash: '泼彩', gust: '疾风',
+}
 
 function text(id: string, value: string) {
   const item = byId(id)

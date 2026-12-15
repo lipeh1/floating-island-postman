@@ -323,7 +323,8 @@ export function partyBoard(copy: Copy, labels: HTMLElement) {
       o.children[1]!.visible = w.event === 'twister' && w.age < 26
     }
     crates.forEach((crate, i) => {
-      const c = game.crates[i]!
+      const c = game.crates[i]
+      if (!c) { crate.visible = false; return }
       const holder = game.players.find(p => p.id === c.owner)
       if (holder) at(crate, holder, holder.y + 1.641)
       else at(crate, c, floorY(c, w) + .004)

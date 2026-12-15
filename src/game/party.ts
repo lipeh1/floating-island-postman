@@ -3,6 +3,9 @@ import {
   weatherAt, tileAt, tileY, floorY, onWhale, normalize, shuffled,
   type Animal, type Point, type Emote, type Weather, type EventName,
 } from './archipelago.js'
+import {
+  ability, activate, contest, contestBot, gate, grantCrown, relinquish, resolveContest, type Contest, type Mode,
+} from './contests.js'
 
 export interface Player extends Point {
   id: number
@@ -27,6 +30,8 @@ export interface Player extends Point {
   boost: number
   dash: number
   nextDash: number
+  nextSkill: number
+  splash: number
   flash: number
   emote: Emote | null
   emoteEnd: number
@@ -38,6 +43,8 @@ export interface Pickup extends Point {
   ready: number
 }
 export interface World {
+  mode: Mode
+  contest: Contest
   phase: 'lobby' | 'play' | 'win' | 'lost'
   time: number
   round: number
@@ -67,10 +74,12 @@ export function lightProgress(world: World) {
   }
 }
 
-export function lobby(): World {
+export function lobby(mode: Mode = 'rescue', random = Math.random): World {
   return {
+    mode, contest: contest(mode, random),
     phase: 'lobby', time: 0, round: 0, players: [], schedule: [], cracks: [], pickups: [],
-    crates: crateSpawns.map(i => ({ ...hexes[i]!, owner: 0 })), total: 0, goal: 0, repaired: 0,
+    crates: mode === 'rescue' ? crateSpawns.map(i => ({ ...hexes[i]!, owner: 0 })) : [],
+    total: 0, goal: 0, repaired: 0,
   }
 }
 
@@ -86,7 +95,7 @@ function makePlayer(profile: Identity): Player {
   return {
     id, name, animal, bot, online, ...startingPositions[id - 1]!, y: 0, vx: 0, vy: 0, vz: 0, yaw: 0,
     hp: MAX_HP, star: 0, score: 0, saves: 0, passes: 0, hook: -1, wet: 0, shield: -4, boost: -4,
-    dash: -4, nextDash: -4, flash: -4, emote: null, emoteEnd: -4,
+    dash: -4, nextDash: -4, nextSkill: -4, splash: -4, flash: -4, emote: null, emoteEnd: -4,
   }
 }
 
@@ -104,6 +113,7 @@ export function seat(world: World, name: string, animal: Animal, bot = false) {
 }
 
 export function release(world: World, p: Player) {
+  if (!p.online) relinquish(world, p)
   p.hook = -1
   for (const c of world.crates) {
     if (c.owner === p.id) {
@@ -124,14 +134,21 @@ function starSite(world: World, w: Weather, random: () => number): Point {
   return { x: h.x + .92 * sign, z: h.z + .32 * (random() - .5) }
 }
 
+export function chooseMode(world: World, mode: Mode) {
+  if (world.phase === 'play' || (world.phase === 'lobby' && world.mode === mode)) return false
+  Object.assign(world, lobby(mode), { round: world.round, players: world.players.map(makePlayer) })
+  return true
+}
+
 export function startRound(world: World, random = Math.random) {
   if (world.phase === 'play' || !world.players.some(p => p.online && !p.bot)) return false
   const crew = world.players.map(makePlayer)
   const people = crew.filter(p => p.online && !p.bot).length
+  Object.assign(world, lobby(world.mode, random), { phase: 'play', players: crew, time: -3, round: world.round + 1 })
+  if (world.mode !== 'rescue') return true
   const deck = shuffled(events, random)
   const cracks = shuffled([0, 2, 3, 4, 5, 6, 8, 10, 12, 13, 14, 15, 16, 17, 18], random).slice(0, 6)
-  Object.assign(world, lobby(), { phase: 'play', players: crew, time: -3, round: world.round + 1,
-    schedule: deck, cracks, goal: (2 + Math.ceil(people * 1.75)) * events.length })
+  Object.assign(world, { schedule: deck, cracks, goal: (2 + Math.ceil(people * 1.75)) * events.length })
   const w = weatherAt(world)
   for (let i = 0; i < Math.min(9, 4 + people); i++) {
     world.pickups.push({ ...starSite(world, w, random), type: 'star', ready: 0 })
@@ -150,6 +167,7 @@ export function ground(world: World, p: Point, w: Weather) {
 
 export function interaction(world: World, p: Player, w: Weather) {
   if (!p.hp || !p.online) return { kind: 'none' } as const
+  if (world.mode !== 'rescue') return { kind: ability(world, p) } as const
   const friend = world.players.find(other => other.online && !other.hp && distance(other, p) < 1.85)
   if (friend) return { kind: 'revive', friend } as const
   if (p.hook >= 0) return { kind: 'unhook' } as const
@@ -170,6 +188,7 @@ export function interaction(world: World, p: Player, w: Weather) {
 }
 
 function use(world: World, p: Player, w: Weather) {
+  if (world.mode !== 'rescue') return activate(world, p)
   const action = interaction(world, p, w)
   switch (action.kind) {
     case 'revive': {
@@ -206,7 +225,12 @@ function use(world: World, p: Player, w: Weather) {
 
 function hurt(world: World, p: Player) {
   release(world, p)
-  if (world.phase === 'play' && world.time >= p.shield) {
+  if (world.mode !== 'rescue') {
+    relinquish(world, p)
+    p.flash = world.time + .8
+    p.shield = world.time + .95
+    p.boost = p.dash = world.time
+  } else if (world.phase === 'play' && world.time >= p.shield) {
     p.hp--
     p.star = 0
     delete p.relay
@@ -214,7 +238,7 @@ function hurt(world: World, p: Player) {
     p.shield = world.time + 4
   }
   p.vx = p.vy = p.vz = p.wet = 0
-  const home = startingPositions[(p.id - 1) % 4]!
+  const home = gate(world, p.score - 1) ?? startingPositions[(p.id - 1) % 4]!
   p.x = home.x
   p.z = home.z
   p.y = 1.7
@@ -273,7 +297,8 @@ export function move(world: World, p: Player, input: Input, w: Weather, dt = STE
       p.vx = 12 * Math.sin(p.yaw)
       p.vz = 12 * Math.cos(p.yaw)
     } else {
-      const speed = (crateAt(world, p) ? 3.45 : p.boost > t ? 7.1 : 4.65) * (p.wet > 0 ? .84 : 1)
+      const slow = world.contest.owner === p.id || crateAt(world, p)
+      const speed = (slow ? 3.45 : p.boost > t ? 7.1 : 4.65) * (p.wet > 0 ? .84 : 1)
       let vx = dir.x * speed
       let vz = dir.z * speed
       if (w.event === 'twister' && w.active && p.shield < t) {
@@ -335,8 +360,11 @@ function updateWeather(world: World, w: Weather, previous: Weather, random: () =
 
 function bump(world: World, striker: Player, w: Weather) {
   for (const p of world.players) {
+    // 冲向人群抢冠时，其他追赶者不会先把冲刺消耗掉。
+    if (world.contest.owner && world.contest.owner !== striker.id && p.id !== world.contest.owner) continue
     if (!p.hp || !p.online || p === striker || p.hook >= 0 || distance(p, striker) > .97 ||
       Math.abs(p.y - striker.y) > .94 || p.shield > world.time || p.dash > world.time) continue
+    if (world.contest.owner === p.id) grantCrown(world, striker)
     const next = { x: p.x + Math.sin(striker.yaw) * .57, z: p.z + Math.cos(striker.yaw) * .57 }
     if (ground(world, next, w) < p.y + .25) {
       p.x = next.x
@@ -379,6 +407,7 @@ export function advance(world: World, inputs: Map<number, Input>, random = Math.
   }
 
   if (world.phase !== 'play') return
+  if (world.mode !== 'rescue') return resolveContest(world, runners)
   // 先处理完所有人的传星和移动，再结算金圈。最后一帧接力也不受座位顺序影响。
   for (const p of runners) reward(world, p, w, random)
   if (!world.players.some(p => p.online && p.hp)) world.phase = 'lost'
@@ -392,6 +421,7 @@ function nearest<T extends Point>(p: Point, points: T[]) {
 // 练习伙伴会先救人，再运星。最后三颗需要玩家亲自完成。
 export function botInput(world: World, p: Player): Input {
   if (!p.hp || world.time < 0) return idle
+  if (world.mode !== 'rescue') return contestBot(world, p)
   const w = weatherAt(world)
   const down = nearest(p, world.players.filter(other => other.online && !other.hp))
   const stars = world.pickups.filter(item => world.time >= item.ready && floorY(item, w) >= 0

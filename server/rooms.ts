@@ -4,7 +4,7 @@ import type { IncomingMessage } from 'node:http'
 import type { Duplex } from 'node:stream'
 import { WebSocket, WebSocketServer } from 'ws'
 import { STEP } from '../src/game/archipelago.js'
-import { advance, lobby, release, seat, startRound, type Input, type World } from '../src/game/party.js'
+import { advance, chooseMode, lobby, release, seat, startRound, type Input, type World } from '../src/game/party.js'
 import { alphabet, readCommand, type Enter, type Packet } from '../src/game/partyProtocol.js'
 
 const GRACE = 20_000
@@ -135,7 +135,7 @@ export function attachParty(server: UpgradeServer, path = '/api/party') {
         if (rooms.size >= MAX_ROOMS) return refuse('busy')
         let code = newCode()
         while (rooms.has(code)) code = newCode()
-        room = { code, game: lobby(), members: [], host: 0, next: now, published: now }
+        room = { code, game: lobby(cmd.mode), members: [], host: 0, next: now, published: now }
         rooms.set(code, room)
       }
       cleanup(room, now)
@@ -202,7 +202,11 @@ export function attachParty(server: UpgradeServer, path = '/api/party') {
         disconnect(true)
         return ws.close()
       }
-      if (cmd.type === 'start' && room.host === member.id && startRound(room.game)) {
+      if (room.host === member.id && (
+        (cmd.type === 'mode' && chooseMode(room.game, cmd.mode)) ||
+        (cmd.type === 'start' && startRound(room.game))
+      )) {
+        for (const m of room.members) m.input = { x: 0, z: 0 }
         room.next = now
         broadcast(room)
       }

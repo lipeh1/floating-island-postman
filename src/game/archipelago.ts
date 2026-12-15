@@ -62,7 +62,7 @@ export function weatherAt(world: Timeline): Weather {
   const time = Math.max(0, world.time)
   const wave = Math.min(events.length - 1, Math.floor(time / WAVE))
   const age = time - wave * WAVE
-  const event = world.phase === 'play' && world.time >= 0 ? world.schedule[wave]! : 'calm'
+  const event = world.phase === 'play' && world.time >= 0 ? world.schedule[wave] ?? 'calm' : 'calm'
   const active = age >= 6 && age < 26
   const intensity = Math.max(0, Math.min(1, (age - 5) / 2, (27 - age) / 2))
   const tide = event === 'tide' ? intensity : 0

@@ -1,10 +1,11 @@
 import { animals, emotes, type Animal } from './archipelago.js'
+import { modes, type Mode } from './contests.js'
 import type { Input, World } from './party.js'
 
 export const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 export const codePattern = /^[A-HJ-NP-Z2-9]{6}$/
-export type Enter = { type: 'enter', room: string, name: string, animal: Animal, token?: string }
-export type Command = Enter | { type: 'input', input: Input } | { type: 'start' | 'leave' }
+export type Enter = { type: 'enter', room: string, name: string, animal: Animal, mode?: Mode, token?: string }
+export type Command = Enter | { type: 'input', input: Input } | { type: 'start' | 'leave' } | { type: 'mode', mode: Mode }
 export type Packet =
   | { type: 'welcome', id: number, room: string, token: string }
   | { type: 'state', host: number, game: World }
@@ -20,10 +21,11 @@ export function readCommand(source: string): Command | null {
     if (!msg || typeof msg !== 'object') return null
     if (msg.type === 'enter') {
       if (typeof msg.name !== 'string' || typeof msg.room !== 'string' || !animals.includes(msg.animal)
-        || (msg.room && !codePattern.test(msg.room))
+        || (msg.room && !codePattern.test(msg.room)) || (msg.mode !== undefined && !modes.includes(msg.mode))
         || (msg.token !== undefined && (!msg.room || typeof msg.token !== 'string' || !msg.token))) return null
-      return { type: 'enter', room: msg.room, name: cleanName(msg.name), animal: msg.animal, token: msg.token }
+      return { type: 'enter', room: msg.room, name: cleanName(msg.name), animal: msg.animal, mode: msg.mode, token: msg.token }
     }
+    if (msg.type === 'mode' && modes.includes(msg.mode)) return { type: 'mode', mode: msg.mode }
     if (msg.type === 'start' || msg.type === 'leave') return { type: msg.type }
     if (msg.type === 'input') {
       const i = msg.input

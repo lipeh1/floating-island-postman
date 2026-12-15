@@ -1,10 +1,11 @@
 import { animals, STEP, weatherAt, type Animal } from '../game/archipelago'
 import { advance, botInput, idle, lobby, move, seat, startRound, type Input, type Player, type World } from '../game/party'
 import type { Command, Packet } from '../game/partyProtocol'
+import type { Mode } from '../game/contests'
 import { companions } from '../content/party'
 import { gamePath } from '../paths'
 
-export interface Profile { name: string, animal: Animal }
+export interface Profile { name: string, animal: Animal, mode?: Mode }
 export interface Session {
   code: string
   host: number
@@ -12,15 +13,19 @@ export interface Session {
   game: World
   local: Player
   start(): void
+  choose?(mode: Mode): void
   update(dt: number, read: () => Input): void
   close(): void
 }
 
 export function practice(profile: Profile): Session {
-  const game = lobby()
+  const game = lobby(profile.mode)
   const player = seat(game, profile.name, profile.animal)!
-  const other = animals[(animals.indexOf(profile.animal) + 1) % animals.length]!
-  seat(game, companions[other].name, other, true)
+  const bots = game.mode === 'rescue' ? 1 : 3
+  for (let i = 1; i <= bots; i++) {
+    const other = animals[(animals.indexOf(profile.animal) + i) % animals.length]!
+    seat(game, companions[other].name, other, true)
+  }
   let lag = 0
   const actions = new Map<number, Input>()
   const session: Session = {
@@ -33,8 +38,7 @@ export function practice(profile: Profile): Session {
       lag += dt
       while (lag >= STEP) {
         actions.set(player.id, read())
-        const bot = game.players[1]!
-        actions.set(bot.id, botInput(game, bot))
+        for (const bot of game.players) if (bot.bot) actions.set(bot.id, botInput(game, bot))
         advance(game, actions)
         lag -= STEP
       }
@@ -110,13 +114,14 @@ export function online(profile: Profile, code: string, hooks: Connection) {
     const p = game.players.find(p => p.id === id)
     if (!p) return
     if (!session) {
-      session = { code, host, me: id, game, local: { ...p }, update, start: () => send({ type: 'start' }), close }
+      session = { code, host, me: id, game, local: { ...p }, update, start: () => send({ type: 'start' }),
+        choose: mode => send({ type: 'mode', mode }), close }
       hooks.ready(session)
       return
     }
     const predicted = session.local
     const local = { ...p }
-    if (session.game.round === game.round && p.hp === predicted.hp && p.hook < 0 && p.hp &&
+    if (session.game.round === game.round && session.game.mode === game.mode && p.hp === predicted.hp && p.hook < 0 && p.hp &&
       Math.hypot(predicted.x - p.x, predicted.z - p.z) < 1.26) {
       const follow = last.x || last.z ? .64 : .22
       local.x += (predicted.x - p.x) * follow
