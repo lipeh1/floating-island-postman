@@ -1,4 +1,7 @@
 {
   "framework": "vite",
-  "outputDirectory": "dist"
+  "outputDirectory": "dist",
+  "functions": {
+    "api/party.ts": { "maxDuration": 300 }
+  }
 }

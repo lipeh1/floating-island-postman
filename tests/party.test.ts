@@ -1,0 +1,158 @@
+import { expect, it } from 'vitest'
+import { events, posts, dock, LENGTH, STEP, WAVE, hexes, tileAt, tileY, weatherAt, type EventName } from '../src/game/archipelago'
+import { advance, botInput, idle, interaction, lobby, seat, startRound, type Input, type World } from '../src/game/party'
+
+const fixed = () => .52
+function play(event: EventName = 'supply') {
+  const world = lobby()
+  seat(world, '棉花', 'cat')
+  seat(world, '羽毛', 'bunny')
+  startRound(world, fixed)
+  world.schedule = [event, ...events.filter(e => e !== event)]
+  world.time = -STEP
+  step(world)
+  return world
+}
+function step(world: World, input: Input = idle, count = 1) {
+  const controls = new Map([[1, input]])
+  for (let i = 0; i < count; i++) advance(world, controls, fixed)
+}
+
+it('倒计时后开局，事件每局各一次，结算只发生一次，支持重开', () => {
+  const g = lobby()
+  expect(startRound(g)).toBe(false)
+  seat(g, '团子', 'penguin')
+  startRound(g)
+  expect(startRound(g)).toBe(false)
+  expect(new Set(g.schedule)).toEqual(new Set(events))
+  step(g, { x: 1, z: 0 }, 80)
+  expect(g.players[0]!.x).toBe(0)
+  g.time = LENGTH - STEP
+  g.total = g.goal
+  step(g)
+  expect(g.phase).toBe('win')
+  const end = structuredClone(g)
+  step(g, { x: 1, z: 0 })
+  expect(g).toEqual(end)
+  startRound(g)
+  expect(g.total).toBe(0)
+  expect(g.round).toBe(2)
+  g.time = LENGTH - STEP
+  step(g)
+  expect(g.phase).toBe('lost')
+})
+
+it('19 块六角草地覆盖中心与邻边，岛外会掉落，倒地能扶起', () => {
+  expect(hexes).toHaveLength(19)
+  hexes.forEach((point, i) => expect(tileAt(point)).toBe(i))
+  expect(tileAt({ x: 20, z: 2 })).toBe(-1)
+  const g = play()
+  const [p, friend] = [g.players[0]!, g.players[1]!]
+  Object.assign(p, { x: 18, hp: 1, star: 1 })
+  step(g, idle, 20)
+  expect([p.hp, p.star]).toEqual([0, 0])
+  expect(g.phase).toBe('play')
+  advance(g, new Map([[2, { ...idle, use: true }]]))
+  expect(p.hp).toBe(2)
+  expect(friend.saves).toBe(1)
+  friend.hp = p.hp = 0
+  step(g)
+  expect(g.phase).toBe('lost')
+})
+
+it('星星只供一人拾取和交付，齿轮会修复停电的灯塔', () => {
+  const g = play('night')
+  g.time = 7
+  const gear = g.pickups.find(s => s.type === 'gear')!
+  for (const p of g.players) Object.assign(p, { x: gear.x, z: gear.z })
+  step(g)
+  expect(g.players.map(p => p.star)).toEqual([2, 0])
+  Object.assign(g.players[0]!, dock)
+  step(g, idle, 2)
+  expect(g.repaired).toBe(1)
+  expect(g.total).toBe(2)
+  expect(g.players[0]!.score).toBe(2)
+})
+
+it('拾箱、放下、跳跃、冲刺有实际效果，涨潮时站上箱子不会失去爱心', () => {
+  const g = play('tide')
+  const p = g.players[0]!
+  const c = g.crates[0]!
+  Object.assign(p, { x: c.x + 1, z: c.z })
+  step(g, { ...idle, use: true })
+  expect(c.owner).toBe(p.id)
+  p.z = -1
+  step(g, { ...idle, use: true })
+  expect(c.owner).toBe(0)
+  expect(c.z).toBe(-1)
+  g.time = 7
+  step(g, idle, 92)
+  expect(p.y).toBeGreaterThan(1)
+  expect(p.hp).toBe(3)
+  step(g, { ...idle, jump: true, dash: true })
+  expect(p.vy).toBeGreaterThan(0)
+  expect(p.nextDash).toBeGreaterThan(g.time)
+  const release = p.nextDash
+  step(g, { ...idle, dash: true }, 8)
+  expect(p.nextDash).toBe(release)
+  Object.assign(p, { x: -3, y: 0, z: 0, vy: 0, vz: 0 })
+  step(g, idle, 82)
+  expect(p.hp).toBe(2)
+})
+
+it('龙卷风能吹人，系在桩上可以抵抗，跳跃解除系绳', () => {
+  const g = play('twister')
+  g.time = 7
+  const p = g.players[0]!
+  Object.assign(p, posts[0])
+  expect(interaction(g, p, weatherAt(g)).kind).toBe('hook')
+  step(g, { ...idle, use: true })
+  step(g, idle, 30)
+  expect(p).toMatchObject(posts[0]!)
+  step(g, { ...idle, jump: true })
+  expect(p.hook).toBe(-1)
+  expect(Math.abs(p.vx) + Math.abs(p.vz)).toBeGreaterThan(0)
+})
+
+it('塌陷有预告、下沉、复原三段，中心和灯塔始终安全', () => {
+  const g = play('cracks')
+  expect(g.cracks).toHaveLength(6)
+  for (const time of [3, 12, WAVE - 1]) {
+    g.time = time
+    for (const i of g.cracks) expect(tileY(i, weatherAt(g)) + 0).toBe(time === 12 ? -9 : 0)
+    expect(tileY(1, weatherAt(g))).toBe(0)
+    expect(tileY(9, weatherAt(g))).toBe(0)
+  }
+})
+
+it('鲸鱼载客往返并带回三倍金星，空投会给出护盾和加速', () => {
+  const g = play('whale')
+  g.time = 7
+  const p = g.players[0]!
+  Object.assign(p, weatherAt(g).ferry, { y: .48 })
+  step(g, idle, 8 * 30)
+  expect(p.x).toBeCloseTo(14.2)
+  expect(p.star).toBe(3)
+  step(g, idle, 12 * 30)
+  expect(p.x).toBeCloseTo(8)
+  expect(p.hp).toBe(3)
+  const supplies = play()
+  supplies.time = 7
+  for (const item of supplies.pickups.filter(s => s.type !== 'star')) {
+    Object.assign(supplies.players[0]!, { x: item.x, z: item.z })
+    step(supplies)
+  }
+  expect(supplies.players[0]!.shield).toBeGreaterThan(7)
+  expect(supplies.players[0]!.boost).toBeGreaterThan(7)
+})
+
+it('完整模拟一局练习，电脑会合作但不会替玩家完成目标', () => {
+  const g = play()
+  g.players[1]!.bot = true
+  for (let i = 0; i < LENGTH / STEP; i++) {
+    advance(g, new Map([[2, botInput(g, g.players[1]!)]]), fixed)
+  }
+  expect(g.players[1]!.score).toBeGreaterThan(0)
+  expect(g.phase).toBe('lost')
+  expect(g.total).toBeLessThan(g.goal)
+})

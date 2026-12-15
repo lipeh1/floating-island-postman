@@ -1,0 +1,89 @@
+import { createServer } from 'node:http'
+import { once } from 'node:events'
+import { WebSocket } from 'ws'
+import { afterEach, expect, it } from 'vitest'
+import { attachParty } from '../server/rooms'
+import { codePattern, readCommand, type Packet } from '../src/game/partyProtocol'
+
+const open: WebSocket[] = []
+const servers: ReturnType<typeof createServer>[] = []
+async function host() {
+  const server = createServer()
+  servers.push(server)
+  attachParty(server)
+  server.listen(0, '127.0.0.1')
+  await once(server, 'listening')
+  const address = server.address()
+  if (!address || typeof address === 'string') throw Error()
+  return 'ws://127.0.0.1:' + address.port + '/api/party'
+}
+
+afterEach(async () => {
+  for (const ws of open.splice(0)) ws.terminate()
+  await Promise.all(servers.splice(0).map(s => new Promise(resolve => s.close(resolve))))
+})
+
+async function connect(url: string, room = '', token?: string) {
+  const ws = new WebSocket(url)
+  open.push(ws)
+  const messages: Packet[] = []
+  ws.on('message', event => messages.push(JSON.parse(event.toString())))
+  await once(ws, 'open')
+  ws.send(JSON.stringify({ type: 'enter', name: '小鱼', animal: 'chick', room, token }))
+  await expect.poll(() => messages[0]).toBeDefined()
+  const latest = () => messages.filter(p => p.type === 'state').at(-1)
+  return { ws, welcome: messages[0]!, latest }
+}
+
+it('只解析合法昵称、角色和操作，客户端不能自报坐标、结算和奖励', () => {
+  expect(readCommand(JSON.stringify({ type: 'enter', name: '<岛主>🍃', room: '', animal: 'cat' })))
+    .toMatchObject({ name: '岛主' })
+  for (const invalid of ['bad', null, { type: 'enter', room: '' }, { type: 'award' },
+    { type: 'input', input: { x: 10, z: 1 } }, { type: 'input', input: { x: 0, z: '0' } }]) {
+    expect(readCommand(JSON.stringify(invalid))).toBeNull()
+  }
+  expect(readCommand('{"type":"input","input":{"x":0,"z":1,"hp":12,"score":99}}'))
+    .not.toHaveProperty('input.hp')
+})
+
+it('真实 WebSocket 房间同步移动与表情，限制开局，断线可接回自己的席位', async () => {
+  const url = await host()
+  const a = await connect(url)
+  if (a.welcome.type !== 'welcome') throw Error()
+  const { room, token } = a.welcome
+  expect(room).toMatch(codePattern)
+  const b = await connect(url, room)
+  expect(b.latest()?.game.players).toHaveLength(2)
+  b.ws.send(JSON.stringify({ type: 'start' }))
+  a.ws.send(JSON.stringify({ type: 'input', input: { x: 1, z: 0, emote: 'wave' } }))
+  await expect.poll(() => b.latest()?.game.players[0]?.x).toBeGreaterThan(.15)
+  expect(b.latest()?.game.players[0]?.emote).toBe('wave')
+  expect(b.latest()?.game.phase).toBe('lobby')
+  a.ws.close()
+  await expect.poll(() => b.latest()?.host).toBe(2)
+  const c = await connect(url, room, token)
+  expect(c.welcome).toMatchObject({ type: 'welcome', id: 1 })
+  expect(c.latest()?.game.players).toHaveLength(2)
+  b.ws.send(JSON.stringify({ type: 'start' }))
+  b.ws.send(JSON.stringify({ type: 'start' }))
+  await expect.poll(() => c.latest()?.game.phase).toBe('play')
+  expect(c.latest()?.game.round).toBe(1)
+  expect(c.latest()?.game.schedule).toEqual(b.latest()?.game.schedule)
+  b.ws.send(JSON.stringify({ type: 'leave' }))
+  await expect.poll(() => c.latest()?.host).toBe(1)
+  expect(c.latest()?.game.players).toHaveLength(1)
+})
+
+it('房间彼此隔离，不存在、过期和满员会返回明确原因', async () => {
+  const url = await host()
+  expect((await connect(url, 'ABCDEF')).welcome).toMatchObject({ reason: 'missing' })
+  const a = await connect(url)
+  const other = await connect(url)
+  if (a.welcome.type !== 'welcome') throw Error()
+  const { room } = a.welcome
+  expect((await connect(url, room, 'never')).welcome).toMatchObject({ reason: 'expired' })
+  await Promise.all(Array.from({ length: 7 }, () => connect(url, room)))
+  expect((await connect(url, room)).welcome).toMatchObject({ reason: 'full' })
+  expect(a.latest()?.game.players).toHaveLength(8)
+  expect(other.latest()?.game.players).toHaveLength(1)
+})

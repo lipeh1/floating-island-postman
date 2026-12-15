@@ -1,0 +1,37 @@
+import { animals, emotes, type Animal } from './archipelago.js'
+import type { Input, World } from './party.js'
+
+export const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
+export const codePattern = /^[A-HJ-NP-Z2-9]{6}$/
+export type Enter = { type: 'enter', room: string, name: string, animal: Animal, token?: string }
+export type Command = Enter | { type: 'input', input: Input } | { type: 'start' | 'leave' }
+export type Packet =
+  | { type: 'welcome', id: number, room: string, token: string }
+  | { type: 'state', host: number, game: World }
+  | { type: 'error', reason: 'missing' | 'full' | 'invalid' | 'busy' | 'expired' }
+
+export function cleanName(name: string) {
+  return Array.from(name.normalize('NFC').replace(/[^\p{L}\p{N}_-]/gu, '')).slice(0, 8).join('')
+}
+
+export function readCommand(source: string): Command | null {
+  try {
+    const msg = JSON.parse(source)
+    if (!msg || typeof msg !== 'object') return null
+    if (msg.type === 'enter') {
+      if (typeof msg.name !== 'string' || typeof msg.room !== 'string' || !animals.includes(msg.animal)
+        || (msg.room && !codePattern.test(msg.room)) || (msg.token && typeof msg.token !== 'string')) return null
+      return { type: 'enter', room: msg.room, name: cleanName(msg.name), animal: msg.animal, token: msg.token }
+    }
+    if (msg.type === 'start' || msg.type === 'leave') return { type: msg.type }
+    if (msg.type === 'input') {
+      const i = msg.input
+      if (!i || !Number.isFinite(i.x) || !Number.isFinite(i.z) || Math.abs(i.x) > 1 || Math.abs(i.z) > 1) return null
+      return { type: 'input', input: {
+        x: i.x, z: i.z, jump: i.jump === true, use: i.use === true, dash: i.dash === true,
+        emote: emotes.includes(i.emote) ? i.emote : undefined,
+      } }
+    }
+  } catch { /* 非法报文不会进入游戏状态。 */ }
+  return null
+}

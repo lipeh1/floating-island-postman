@@ -1,0 +1,365 @@
+import {
+  STEP, LENGTH, LIMIT, events, hexes, posts, crateSpawns, dock, highGround, distance,
+  weatherAt, tileAt, tileY, floorY, onWhale, normalize, shuffled,
+  type Animal, type Point, type Emote, type Weather, type EventName,
+} from './archipelago.js'
+
+export interface Player extends Point {
+  id: number
+  name: string
+  animal: Animal
+  bot: boolean
+  online: boolean
+  y: number
+  vx: number
+  vy: number
+  vz: number
+  yaw: number
+  hp: number
+  star: number
+  score: number
+  saves: number
+  hook: number
+  wet: number
+  shield: number
+  boost: number
+  dash: number
+  nextDash: number
+  flash: number
+  emote: Emote | null
+  emoteEnd: number
+}
+
+export interface Crate extends Point { owner: number }
+export interface Pickup extends Point {
+  type: 'star' | 'gear' | 'gold' | 'shield' | 'speed'
+  ready: number
+}
+export interface World {
+  phase: 'lobby' | 'play' | 'win' | 'lost'
+  time: number
+  round: number
+  players: Player[]
+  schedule: EventName[]
+  cracks: number[]
+  crates: Crate[]
+  pickups: Pickup[]
+  repaired: number
+  total: number
+  goal: number
+}
+export interface Input extends Point { jump?: boolean, use?: boolean, dash?: boolean, emote?: Emote }
+export const idle: Input = { x: 0, z: 0 }
+export const DASH_DELAY = 3.2
+export const WET_LIMIT = 2.5
+export const MAX_HP = 3
+
+export function lobby(): World {
+  return {
+    phase: 'lobby', time: 0, round: 0, players: [], schedule: [], cracks: [], pickups: [],
+    crates: crateSpawns.map(i => ({ ...hexes[i]!, owner: 0 })), total: 0, goal: 0, repaired: 0,
+  }
+}
+
+export type Identity = Pick<Player, 'id' | 'name' | 'animal' | 'bot' | 'online'>
+
+function spawn(id: number) {
+  const angle = (id - 1) * Math.PI * 2 / LIMIT
+  return { x: Math.sin(angle) * 1.45, z: Math.cos(angle) * 1.45 }
+}
+
+function makePlayer(profile: Identity): Player {
+  const { id, name, animal, bot, online } = profile
+  return {
+    id, name, animal, bot, online, ...spawn(id), y: 0, vx: 0, vy: 0, vz: 0, yaw: 0,
+    hp: MAX_HP, star: 0, score: 0, saves: 0, hook: -1, wet: 0, shield: -4, boost: -4,
+    dash: -4, nextDash: -4, flash: -4, emote: null, emoteEnd: -4,
+  }
+}
+
+export function seat(world: World, name: string, animal: Animal, bot = false) {
+  if (world.players.length >= LIMIT) return
+  let id = 1
+  while (world.players.some(p => p.id === id)) id++
+  const player = makePlayer({ id, name, animal, bot, online: true })
+  if (world.phase === 'play') player.shield = world.time + 4
+  world.players.push(player)
+  return player
+}
+
+export function release(world: World, p: Player) {
+  p.hook = -1
+  for (const c of world.crates) {
+    if (c.owner === p.id) {
+      c.owner = 0
+      const i = tileAt(p)
+      Object.assign(c, i >= 0 && i !== 1 && tileY(i, weatherAt(world)) > -1
+        ? { x: p.x, z: p.z } : hexes[crateSpawns[world.crates.indexOf(c)]!]!)
+    }
+  }
+}
+
+function starSite(world: World, w: Weather, random: () => number): Point {
+  const plants = hexes.filter((h, i) =>
+    i !== 1 && i !== 9 && !w.broken.includes(i) &&
+    !world.pickups.some(s => distance(s, h) < 1.45))
+  const h = plants[Math.floor(random() * plants.length)] ?? hexes[8]!
+  const sign = h.x > 0 ? -1 : 1
+  return { x: h.x + .92 * sign, z: h.z + .32 * (random() - .5) }
+}
+
+export function startRound(world: World, random = Math.random) {
+  if (world.phase === 'play' || !world.players.some(p => p.online && !p.bot)) return false
+  const crew = world.players.map(makePlayer)
+  const people = crew.filter(p => p.online && !p.bot).length
+  const deck = shuffled(events, random)
+  const cracks = shuffled([0, 2, 3, 4, 5, 6, 8, 10, 12, 13, 14, 15, 16, 17, 18], random).slice(0, 6)
+  Object.assign(world, lobby(), { phase: 'play', players: crew, time: -3, round: world.round + 1,
+    schedule: deck, cracks, goal: 10 + 6 * people })
+  const w = weatherAt(world)
+  for (let i = 0; i < Math.min(9, 4 + people); i++) {
+    world.pickups.push({ ...starSite(world, w, random), type: 'star', ready: 0 })
+  }
+  return true
+}
+
+function crateAt(world: World, p: Player) {
+  return world.crates.find(c => c.owner === p.id)
+}
+
+export function ground(world: World, p: Point, w: Weather) {
+  const y = floorY(p, w)
+  return world.crates.some(c => !c.owner && distance(c, p) < .7) ? y + 1.07 : y
+}
+
+export function interaction(world: World, p: Player, w: Weather) {
+  const friend = world.players.find(other => other.online && !other.hp && distance(other, p) < 1.85)
+  if (friend) return { kind: 'revive', friend } as const
+  if (p.hook >= 0) return { kind: 'unhook' } as const
+  if (crateAt(world, p)) return { kind: 'put' } as const
+  const index = posts.findIndex(post => distance(post, p) < 1.7 && tileY(tileAt(post), w) > -1)
+  if (index >= 0 && w.event === 'twister') return { kind: 'hook', index } as const
+  const crate = world.crates.find(c => !c.owner && distance(c, p) < 1.62 && floorY(c, w) > -1)
+  if (crate) return { kind: 'take', crate } as const
+  return { kind: 'none' } as const
+}
+
+function use(world: World, p: Player, w: Weather) {
+  const action = interaction(world, p, w)
+  switch (action.kind) {
+    case 'revive': {
+      const friend = action.friend
+      friend.hp = 2
+      friend.shield = world.time + 5
+      friend.emote = 'heart'
+      friend.emoteEnd = world.time + 2
+      p.saves++
+      break
+    }
+    case 'hook':
+      p.hook = action.index
+      p.vx = p.vy = p.vz = 0
+      break
+    case 'take':
+      action.crate.owner = p.id
+      break
+    case 'unhook':
+    case 'put':
+      release(world, p)
+      if (action.kind === 'put') p.y = Math.max(p.y, ground(world, p, w))
+      break
+  }
+}
+
+function hurt(world: World, p: Player) {
+  release(world, p)
+  if (world.phase === 'play' && world.time >= p.shield) {
+    p.hp--
+    p.star = 0
+    p.flash = world.time + 1
+    p.shield = world.time + 4
+  }
+  p.vx = p.vy = p.vz = p.wet = 0
+  const home = spawn(p.id)
+  p.x = home.x
+  p.z = home.z
+  p.y = 1.7
+  if (!p.hp) {
+    p.emote = 'help'
+    p.emoteEnd = world.time + LENGTH
+  }
+}
+
+function reward(world: World, p: Player, w: Weather, random: () => number) {
+  if (p.star && distance(p, dock) < 1.68) {
+    if (p.star === 2) world.repaired++
+    world.total += p.star
+    p.score += p.star
+    p.star = 0
+    if (world.total >= world.goal || p.score % 3 === 0) p.hp = Math.min(MAX_HP, p.hp + 1)
+    return
+  }
+  for (const item of world.pickups) {
+    if (item.ready > world.time || distance(p, item) > .93 || floorY(item, w) < -1) continue
+    if (item.type === 'shield') p.shield = world.time + 15
+    else if (item.type === 'speed') p.boost = world.time + 16
+    else if (!p.star) {
+      p.star = item.type === 'gear' ? 2 : item.type === 'gold' ? 3 : 1
+    } else continue
+    if (item.type === 'star') {
+      Object.assign(item, starSite(world, w, random))
+      item.ready = world.time + 3.5
+    } else item.ready = LENGTH + 1
+    break
+  }
+}
+
+export function move(world: World, p: Player, input: Input, w: Weather, dt = STEP) {
+  const t = world.time
+  if (!p.hp || !p.online || t < 0) return
+  if (p.hook >= 0) {
+    if (w.event !== 'twister' || w.age > 26 || input.jump) p.hook = -1
+    else return
+  }
+  const dir = normalize(input.x, input.z)
+  const floor = ground(world, p, w)
+  if (input.jump && p.y <= floor + .07 && p.vy <= .01 && floor > -1) p.vy = 7.65
+  if (p.dash <= t) {
+    if (Math.abs(dir.x) + Math.abs(dir.z) > .01) p.yaw = Math.atan2(dir.x, dir.z)
+    if (input.dash && p.nextDash <= t && p.y >= -.1) {
+      p.dash = t + .18
+      p.nextDash = t + DASH_DELAY
+      p.vx = 12 * Math.sin(p.yaw)
+      p.vz = 12 * Math.cos(p.yaw)
+    } else {
+      const speed = (crateAt(world, p) ? 3.45 : p.boost > t ? 7.1 : 4.65) * (p.wet > 0 ? .84 : 1)
+      let vx = dir.x * speed
+      let vz = dir.z * speed
+      if (w.event === 'twister' && w.active && p.shield < t) {
+        const wind = Math.max(0, 1 - distance(w.vortex, p) / 4.3)
+        vx += 2.75 * Math.sin(t * .82) + wind * (p.z - w.vortex.z) * 5
+        vz += 2.3 * Math.cos(t * .82) - wind * (p.x - w.vortex.x) * 5
+        if (wind > .69 && p.y < .1) p.vy = 6
+      }
+      const gain = 1 - Math.exp(-dt * (p.y > floor + .1 ? 8 : 18))
+      p.vx += (vx - p.vx) * gain
+      p.vz += (vz - p.vz) * gain
+    }
+  }
+  const next = { x: p.x + p.vx * dt, z: p.z + p.vz * dt }
+  const nextFloor = ground(world, next, w)
+  // 高差挡住步行。跳到箱顶或高台后再落脚。
+  if (nextFloor <= p.y + .23 || nextFloor < floor) {
+    p.x = next.x
+    p.z = next.z
+  } else {
+    if (ground(world, { x: next.x, z: p.z }, w) <= p.y + .23) p.x = next.x
+    if (ground(world, { x: p.x, z: next.z }, w) <= p.y + .23) p.z = next.z
+  }
+  const base = ground(world, p, w)
+  p.vy -= dt * 19
+  p.y += p.vy * dt
+  if (p.y <= base) {
+    p.y = base
+    p.vy = 0
+  }
+}
+
+function updateWeather(world: World, w: Weather, previous: Weather, random: () => number) {
+  if (w.wave !== previous.wave || w.age < STEP && previous.event === 'calm') {
+    world.pickups = world.pickups.filter(item => item.type === 'star')
+    if (w.event === 'supply' || w.event === 'night') {
+      const drops = w.event === 'supply' ? ['shield', 'speed', 'gold'] as const : ['gear', 'gear'] as const
+      for (const type of drops) {
+        world.pickups.push({ ...starSite(world, w, random), type, ready: world.time + 6 })
+      }
+    }
+    if (w.event === 'whale') {
+      world.pickups.push({ x: 14.2, z: 0, type: 'gold', ready: world.time + 10 })
+    }
+  }
+  if (w.event === 'whale') {
+    for (const p of world.players) {
+      if (p.y < .4 || !onWhale(p, previous)) continue
+      if (w.age >= 26.5) {
+        p.x = 8
+        p.z = 0
+      } else {
+        p.x += w.ferry.x - previous.ferry.x
+        p.z += w.ferry.z - previous.ferry.z
+      }
+    }
+  }
+}
+
+function bump(world: World, striker: Player, w: Weather) {
+  for (const p of world.players) {
+    if (!p.hp || !p.online || p === striker || p.hook >= 0 || distance(p, striker) > .97 ||
+      Math.abs(p.y - striker.y) > .94 || p.shield > world.time || p.dash > world.time) continue
+    const next = { x: p.x + Math.sin(striker.yaw) * .57, z: p.z + Math.cos(striker.yaw) * .57 }
+    if (ground(world, next, w) < p.y + .25) {
+      p.x = next.x
+      p.z = next.z
+      p.vy = 3
+    }
+    striker.dash = world.time
+    break
+  }
+}
+
+export function advance(world: World, inputs: Map<number, Input>, random = Math.random) {
+  if (world.phase === 'win' || world.phase === 'lost') return
+  const previous = weatherAt(world)
+  world.time = Math.round(world.time / STEP + 1) * STEP
+  if (world.time < 0) return
+  const w = weatherAt(world)
+  updateWeather(world, w, previous, random)
+  for (const p of world.players) {
+    if (!p.online) continue
+    const input = inputs.get(p.id) ?? idle
+    if (input.emote && p.emoteEnd - world.time < 1.6) {
+      p.emote = input.emote
+      p.emoteEnd = world.time + 2.3
+    }
+    if (!p.hp) {
+      p.y = ground(world, p, w)
+      continue
+    }
+    if (input.use) use(world, p, w)
+    move(world, p, input, w)
+    if (p.dash > world.time) bump(world, p, w)
+    if (p.y < w.water - .05 && w.water > 0 && world.time >= p.shield) p.wet += STEP
+    else p.wet = Math.max(0, p.wet - STEP * 1.5)
+    if (p.y < -1.45 || p.wet >= WET_LIMIT) hurt(world, p)
+    else if (world.phase === 'play' && p.y >= -.12) reward(world, p, w, random)
+  }
+
+  if (world.phase !== 'play') return
+  if (!world.players.some(p => p.online && p.hp)) world.phase = 'lost'
+  else if (world.time >= LENGTH) world.phase = world.total >= world.goal ? 'win' : 'lost'
+}
+
+function nearest<T extends Point>(p: Point, points: T[]) {
+  return points.sort((a, b) => distance(p, a) - distance(p, b))[0]
+}
+
+// 练习伙伴会先救人，再运星。最后三颗需要玩家亲自完成。
+export function botInput(world: World, p: Player): Input {
+  if (!p.hp || world.time < 0) return idle
+  const w = weatherAt(world)
+  const down = nearest(p, world.players.filter(other => other.online && !other.hp))
+  const stars = world.pickups.filter(item => world.time >= item.ready && floorY(item, w) >= 0
+    && item.type !== 'gold' && item.type !== 'speed' && item.type !== 'shield')
+  const bank = p.star && world.total + p.star <= world.goal - 3
+  let target: Point | undefined = down ?? (bank ? dock : !p.star ? nearest(p, stars) : undefined)
+  if (down && distance(p, down) < 1.8) return { ...idle, use: true }
+  if (w.event === 'tide' && w.active && !down) {
+    target = nearest(p, highGround.map(i => hexes[i]!))
+  }
+  target ??= hexes[(p.id * 3 + Math.floor(world.time / 6)) % hexes.length]!
+  let dir = normalize(target.x - p.x, target.z - p.z)
+  const obstacle = ground(world, { x: p.x + dir.x * .85, z: p.z + dir.z * .85 }, w)
+  if (obstacle < -1) dir = normalize(-p.x, -p.z)
+  const jump = obstacle > p.y + .25 || p.wet > .35
+  return { x: dir.x * .68, z: dir.z * .68, jump }
+}

@@ -1,6 +1,16 @@
 import { defineConfig } from 'vite'
+import { attachParty } from './server/rooms.ts'
 
 export default defineConfig({
+  plugins: [{
+    name: 'party-rooms',
+    configureServer({ httpServer }) {
+      if (httpServer) attachParty(httpServer)
+    },
+    configurePreviewServer({ httpServer }) {
+      if (httpServer) attachParty(httpServer)
+    },
+  }],
   build: {
     rolldownOptions: {
       output: {
