@@ -40,7 +40,7 @@ export function createWorld(canvas: HTMLCanvasElement, sky: HTMLCanvasElement, t
   renderer.shadowMap.autoUpdate = false
   renderer.shadowMap.needsUpdate = true
   let width = 0, height = 0
-  let time = 0, finishTime = 0, last = performance.now()
+  let time = 0, lightingStartedAt = 0, last = performance.now()
   let previous: Phase | undefined
   let backdrop: View | undefined
   let dirty = true
@@ -115,7 +115,7 @@ export function createWorld(canvas: HTMLCanvasElement, sky: HTMLCanvasElement, t
       dirty = true
       highlight()
       if (phase === 'delivered') {
-        finishTime = time
+        lightingStartedAt = now
         waitingForLight = true
       }
       previous = phase
@@ -127,7 +127,9 @@ export function createWorld(canvas: HTMLCanvasElement, sky: HTMLCanvasElement, t
     const tall = aspect <= .97
     const drift = still ? 0 : time
     const delivered = phase === 'delivered'
-    const elapsed = page ? 10 : delivered ? (still ? 10 : time - finishTime) : 0
+    // 飞行输入仍按限幅步长计算。点灯按实际时间推进，掉帧或切回页面都能及时看到回执。
+    const lightingSeconds = delivered ? Math.max(0, now - lightingStartedAt) / 1000 : 0
+    const elapsed = page || (delivered && still) ? 10 : lightingSeconds
     let view: Frame
     if (page) {
       view = albumView(aspect, page, controls.angle(), false, height)
