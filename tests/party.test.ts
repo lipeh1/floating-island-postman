@@ -226,6 +226,25 @@ it('龙卷风能吹人，系在桩上可以抵抗，跳跃解除系绳', () => {
   expect(Math.abs(p.vx) + Math.abs(p.vz)).toBeGreaterThan(0)
 })
 
+it('预警时能抓桩，风停的同一帧自动松绳并允许传星', () => {
+  const g = play('twister')
+  const p = g.players[0]!
+  const q = g.players[1]!
+  Object.assign(p, posts[0], { star: 1 })
+  Object.assign(q, { x: p.x * .7 + dock.x * .3, z: p.z * .7 + dock.z * .3 })
+  expect(interaction(g, p, weatherAt(g)).kind).toBe('hook')
+  step(g, { ...idle, use: true })
+  expect(p.hook).toBe(0)
+  g.time = 26 - STEP
+  expect(interaction(g, p, weatherAt(g)).kind).toBe('unhook')
+  step(g, { ...idle, use: true })
+  expect(g.time).toBe(26)
+  expect(p).toMatchObject({ hook: -1, passes: 1, star: 0 })
+  expect(q.star).toBe(1)
+  g.time = 27.5
+  expect(interaction(g, p, weatherAt(g)).kind).not.toBe('hook')
+})
+
 it('塌陷有预告、下沉、复原三段，中心和灯塔始终安全', () => {
   const g = play('cracks')
   expect(g.cracks).toHaveLength(6)

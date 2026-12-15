@@ -43,6 +43,8 @@ export interface Weather {
   wave: number
   age: number
   active: boolean
+  cleared: boolean
+  canHook: boolean
   intensity: number
   broken: number[]
   water: number
@@ -63,13 +65,15 @@ export function weatherAt(world: Timeline): Weather {
   const wave = Math.min(events.length - 1, Math.floor(time / WAVE))
   const age = time - wave * WAVE
   const event = world.phase === 'play' && world.time >= 0 ? world.schedule[wave] ?? 'calm' : 'calm'
-  const active = age >= 6 && age < 26
+  const cleared = age >= 26
+  const active = age >= 6 && !cleared
   const intensity = Math.max(0, Math.min(1, (age - 5) / 2, (27 - age) / 2))
   const tide = event === 'tide' ? intensity : 0
   // 鲸鱼先靠岸，带乘客绕到外侧的金星，再返回东岸。
   const voyage = Math.max(0, Math.min(1, (age - 8) / 14))
   return {
-    event, wave, age, active, intensity,
+    event, wave, age, active, intensity, cleared,
+    canHook: event === 'twister' && !cleared,
     broken: event === 'cracks' ? world.cracks : [],
     water: -2.3 + tide * 2.97,
     vortex: { x: 4.7 * Math.cos(age * .62), z: 3.9 * Math.sin(age * .62) },

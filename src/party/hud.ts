@@ -252,7 +252,7 @@ export function hud(play: ReturnType<typeof createSound>, say: (message: string)
     panel.hidden = w.event === 'calm'
     if (w.event !== 'calm') {
       const note = notices[w.event]
-      const clear = w.age >= 26 || (w.event === 'night' && game.repaired > 0)
+      const clear = w.cleared || (w.event === 'night' && game.repaired > 0)
       const warning = !clear && w.age < 6
       panel.classList.toggle('warning', warning)
       text('wave', '第 ' + (w.wave + 1) + ' / 6 场')

@@ -189,10 +189,12 @@ export function interaction(world: World, p: Player, w: Weather) {
   if (world.mode !== 'rescue') return { kind: ability(world, p) } as const
   const friend = world.players.find(other => other.online && !other.hp && distance(other, p) < 1.85)
   if (friend) return { kind: 'revive', friend } as const
-  if (p.hook >= 0) return { kind: 'unhook' } as const
+  if (p.hook >= 0 && w.canHook) return { kind: 'unhook' } as const
   if (crateAt(world, p)) return { kind: 'put' } as const
-  const index = posts.findIndex(post => distance(post, p) < 1.7 && tileY(tileAt(post), w) > -1)
-  if (index >= 0 && w.event === 'twister') return { kind: 'hook', index } as const
+  if (w.canHook) {
+    const index = posts.findIndex(post => distance(post, p) < 1.7 && tileY(tileAt(post), w) > -1)
+    if (index >= 0) return { kind: 'hook', index } as const
+  }
   // 一颗星只能交接一次。选离金圈最近的空手队友，避免在人群中反复传回。
   if (p.star && !p.bot && !p.relay && p.y >= -.1 && world.phase === 'play') {
     const ahead = distance(p, dock) - .45
@@ -302,7 +304,7 @@ export function move(world: World, p: Player, input: Input, w: Weather, dt = STE
   const t = world.time
   if (!p.hp || !p.online || t < 0) return
   if (p.hook >= 0) {
-    if (w.event !== 'twister' || w.age > 26 || input.jump) p.hook = -1
+    if (!w.canHook || input.jump) p.hook = -1
     else return
   }
   const dir = normalize(input.x, input.z)
@@ -353,6 +355,8 @@ export function move(world: World, p: Player, input: Input, w: Weather, dt = STE
 }
 
 function updateWeather(world: World, w: Weather, previous: Weather, random: () => number) {
+  // 在处理互动之前一起松绳，风停这一步即可以传星或接星。
+  if (previous.canHook && !w.canHook) for (const p of world.players) p.hook = -1
   if (w.wave !== previous.wave || w.age < STEP && previous.event === 'calm') {
     world.pickups = world.pickups.filter(item => item.type === 'star')
     if (w.event === 'supply' || w.event === 'night') {

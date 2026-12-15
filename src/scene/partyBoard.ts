@@ -43,7 +43,7 @@ function hexTile(copy: Copy, index: number, point: Point) {
     }
     const fracture = w.broken.includes(index)
     const tide = w.event === 'tide' && highGround.includes(index)
-    outline.visible = overlay.visible = w.age < 26 && (fracture || tide)
+    outline.visible = overlay.visible = !w.cleared && (fracture || tide)
     if (overlay.visible) {
       overlay.material.color.set(fracture ? '#fa2641' : '#00dada')
       outline.material.color.set(fracture ? '#ff5423' : '#99fff4')
@@ -347,7 +347,7 @@ export function partyBoard(copy: Copy, labels: HTMLElement) {
       at(o, post, tileY(tileAt(post), w))
       o.visible = rescue && o.position.y > -2
       o.children[1]!.position.y = .07
-      o.children[1]!.visible = w.event === 'twister' && w.age < 26
+      o.children[1]!.visible = w.canHook
     }
     crates.forEach((crate, i) => {
       const c = game.crates[i]
