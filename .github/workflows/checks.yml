@@ -22,10 +22,30 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
+      - run: python3 -B -m unittest discover -s tests -p 'test_*.py'
       - run: npm run build
       - run: test "$(cat dist/version.txt)" = "$GITHUB_SHA"
-      - run: npx playwright install --with-deps --only-shell chromium
-      - run: npm run test:browser
       - run: npm run build:host
       - run: test "$(cat .local/host/dist/version.txt)" = "$GITHUB_SHA"
       - run: npm run test:host
+
+  browser:
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npx playwright install --with-deps --only-shell chromium
+      - run: npm run test:browser -- --fully-parallel --shard=${{ matrix.shard }}/4

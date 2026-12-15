@@ -9,3 +9,5 @@ dist/
 .local/
 test-results/
 playwright-report/
+__pycache__/
+server/deploy/settings.json
