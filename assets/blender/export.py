@@ -5,11 +5,15 @@ import bpy
 from mathutils import Vector
 
 root = Path(bpy.data.filepath).resolve().parents[2]
-target = root / '.local' / 'island.raw.glb'
+name = Path(bpy.data.filepath).stem
+target = root / '.local' / (name + '.raw.glb')
 target.parent.mkdir(parents=True, exist_ok=True)
 scene = bpy.context.scene
 graph = bpy.context.evaluated_depsgraph_get()
 batches = []
+paper = bpy.data.materials.new('Paper')
+paper.diffuse_color = (1, 1, 1, 1)
+paper.roughness = .88
 
 # 保留集合名供拾取和动画使用，把同一集合内的小零件合批。
 for group in scene.collection.children:
@@ -33,11 +37,23 @@ for group in scene.collection.children:
             faces.append(tuple(i + offset for i in poly.vertices))
     if not vertices:
         continue
+    # 集合与内部零件可能同名，避免 Blender 给动画节点自动追加小数编号。
+    if group.name in bpy.data.objects:
+        bpy.data.objects[group.name].name = 'part_' + group.name
     mesh = bpy.data.meshes.new(group.name)
     mesh.from_pydata(vertices, [], faces)
-    for material in materials:
-        mesh.materials.append(material)
-    mesh.polygons.foreach_set('material_index', slots)
+    if name == "party":
+        # 派对里有许多重复的地块和角色，导出时把面色烘到顶点，减少绘制次数。
+        mesh.materials.append(paper)
+        colors = mesh.color_attributes.new(name="Color", type="BYTE_COLOR", domain="CORNER")
+        for poly, slot in zip(mesh.polygons, slots):
+            color = materials[slot].diffuse_color
+            for i in poly.loop_indices:
+                colors.data[i].color = color
+    else:
+        for material in materials:
+            mesh.materials.append(material)
+        mesh.polygons.foreach_set('material_index', slots)
     mesh.update()
     batches.append(bpy.data.objects.new(group.name, mesh))
 
@@ -50,5 +66,5 @@ bpy.ops.export_scene.gltf(
     filepath=str(target), export_format='GLB', use_selection=True,
     export_cameras=False, export_lights=False, export_animations=False,
     export_texcoords=False, export_skins=False, export_morph=False,
-    export_yup=True,
+    export_yup=True, export_vertex_color='ACTIVE' if name == 'party' else 'MATERIAL',
 )

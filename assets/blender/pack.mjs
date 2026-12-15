@@ -5,7 +5,9 @@ import { validateBytes } from 'gltf-validator'
 import { writeFile } from 'node:fs/promises'
 
 const io = new NodeIO().registerExtensions([KHRMeshQuantization, KHRMaterialsSpecular])
-const model = await io.read('.local/island.raw.glb')
+const name = process.argv[2] ?? 'island'
+if (!['island', 'party'].includes(name)) throw new Error('找不到模型 ' + name)
+const model = await io.read('.local/' + name + '.raw.glb')
 await model.transform(
   prune(), dedup(), weld(),
   quantize({ quantizePosition: 16, quantizeNormal: 8 }),
@@ -17,4 +19,4 @@ if (issues.numErrors || issues.numWarnings) {
   console.error(issues.messages.slice(0, 4))
   process.exit(1)
 }
-await writeFile('public/models/island.glb', bytes)
+await writeFile('public/models/' + name + '.glb', bytes)

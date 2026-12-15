@@ -35,3 +35,18 @@ it('真实模型保留两只邮箱、纸飞机和独立灯光材质', async () =
   expect(materials).toContain('Beacon')
   expect(materials.filter(name => name.startsWith('Window')).length).toBeGreaterThanOrEqual(4)
 })
+
+it('派对模型包含独立灯室、手脚、岛屿和事件道具，所有部件保留面色', async () => {
+  const { animals } = await import('../src/game/archipelago')
+  const { partyModel } = await import('../src/content/party')
+  const io = new NodeIO().registerExtensions([KHRMeshQuantization, KHRMaterialsSpecular])
+  const root = (await io.read('public' + partyModel)).getRoot()
+  const meshes = root.listNodes().filter(n => n.getMesh())
+  expect(meshes.map(n => n.getName())).toEqual(expect.arrayContaining([
+    ...animals.flatMap(a => ['', 'Left', 'Right', 'LeftFoot', 'RightFoot'].map(part => a + part)),
+    'Meadow', 'Beacon', 'Lantern', 'Tile0', 'Tile1', 'Tile2', 'Outcrop', 'Anchor', 'Crate',
+    'Spark', 'Heart', 'Bolt', 'Cog', 'Twister', 'Drop', 'Ferry', 'Gull', 'Balloon',
+  ]))
+  expect(meshes.every(n => n.getMesh()!.listPrimitives().every(p => p.getAttribute('COLOR_0')))).toBe(true)
+  expect((await readFile('assets/blender/party.blend')).length).toBeGreaterThan(10000)
+})
