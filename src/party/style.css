@@ -4,13 +4,6 @@
   --navy: #163d63;
   --milk: #fffef4;
   --shadow: #16345238;
-  --frame: clamp(15px, 2.45vw, 42px);
-  --top: max(19px, env(safe-area-inset-top));
-  --bottom: max(24px, env(safe-area-inset-bottom));
-  --left: max(var(--frame), env(safe-area-inset-left));
-  --right: max(var(--frame), env(safe-area-inset-right));
-  --title-x: 21.7%;
-  --hero-x: 66.5%;
   color: var(--ink);
   background: #66caff;
   font-family: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif;
@@ -22,7 +15,16 @@
 }
 * { box-sizing: border-box }
 body, h1, h2, p, ol, ul { margin: 0 }
-body { position: fixed; inset: 0; overflow: hidden; touch-action: none; isolation: isolate }
+body { touch-action: none }
+main {
+  --frame: clamp(15px, 2.45cqw, 42px);
+  --top: max(19px, var(--inset-top));
+  --bottom: max(24px, var(--inset-bottom));
+  --left: max(var(--frame), var(--inset-left));
+  --right: max(var(--frame), var(--inset-right));
+  --title-x: 21.7%;
+  --hero-x: 66.5%;
+}
 [hidden] { display: none !important }
 body > canvas, #labels {
   position: fixed;
@@ -96,11 +98,11 @@ button:active, a:active { transform: translateY(3px); filter: brightness(.98) }
   align-items: center;
   gap: 18px;
   text-align: center;
-  padding: 8vw;
+  padding: 8cqw;
   background: linear-gradient(165deg, #59b6ff, #a5f2ff 70%, #fff9dc);
 }
 #loading img { animation: buoy 1.4s ease-in-out infinite alternate }
-#loading p, #connecting p { flex-basis: 100%; line-height: 1.7; font-size: clamp(18px, 2vw, 25px); text-wrap: balance }
+#loading p, #connecting p { flex-basis: 100%; line-height: 1.7; font-size: clamp(18px, 2cqw, 25px); text-wrap: balance }
 #storyFallback { text-decoration: underline }
 #connecting {
   background: #123763a3;
@@ -121,8 +123,8 @@ button:active, a:active { transform: translateY(3px); filter: brightness(.98) }
 .welcome {
   bottom: 46.5%;
   flex-direction: column;
-  gap: 1.45vh;
-  width: min(37vw, 66vh, 620px);
+  gap: 1.45cqh;
+  width: min(37cqw, 66cqh, 620px);
   pointer-events: none;
 }
 h1 { width: 100%; line-height: 0; filter: drop-shadow(0 7px 2px #08436727) }
@@ -132,7 +134,7 @@ h1 img { width: 100%; height: auto }
   align-items: center;
   justify-content: center;
   gap: .66em;
-  font-size: clamp(13px, min(1.23vw, 2.16vh), 20px);
+  font-size: clamp(13px, min(1.23cqw, 2.16cqh), 20px);
   letter-spacing: .046em;
   color: #fffefa;
   padding: .43em 1.26em .49em;
@@ -144,21 +146,21 @@ h1 img { width: 100%; height: auto }
 .promise i { width: 4px; height: 4px; border-radius: 50%; background: #ffdf6c }
 .modes {
   top: 58%;
-  width: min(31vw, 50vh, 458px);
+  width: min(31cqw, 50cqh, 458px);
   flex-wrap: wrap;
-  gap: clamp(14px, 2.56vh, 26px) 4%;
+  gap: clamp(14px, 2.56cqh, 26px) 4%;
 }
 .modes button {
   width: 48%;
-  min-height: clamp(52px, 7.28vh, 74px);
-  font-size: clamp(15px, min(1.44vw, 2.45vh), 23px);
+  min-height: clamp(52px, 7.28cqh, 74px);
+  font-size: clamp(15px, min(1.44cqw, 2.45cqh), 23px);
   font-weight: 900;
   padding: 0 .3em;
 }
 .modes #create {
   width: 100%;
-  min-height: clamp(65px, 9.56vh, 100px);
-  font-size: clamp(23px, min(2.14vw, 3.65vh), 34px);
+  min-height: clamp(65px, 9.56cqh, 100px);
+  font-size: clamp(23px, min(2.14cqw, 3.65cqh), 34px);
   border-radius: 25px;
   border-width: 3.5px;
   padding-bottom: 2px;
@@ -170,7 +172,7 @@ h1 img { width: 100%; height: auto }
   left: var(--hero-x);
   gap: .62em;
   top: 74.9%;
-  font-size: clamp(16px, min(1.4vw, 2.4vh), 22px);
+  font-size: clamp(16px, min(1.4cqw, 2.4cqh), 22px);
 }
 #picker .circle { width: 2.61em; height: 2.61em; font-size: inherit }
 #previous .icon { transform: scaleX(-1) }
@@ -226,7 +228,7 @@ h1 img { width: 100%; height: auto }
   position: absolute;
   left: 0;
   top: 0;
-  font-size: clamp(10px, 1.57vh, 15px);
+  font-size: clamp(10px, 1.57cqh, 15px);
   white-space: nowrap;
   opacity: .94;
 }
@@ -283,7 +285,7 @@ h1 img { width: 100%; height: auto }
   align-items: center;
 }
 #launch p, .cue, #condition {
-  font-size: clamp(13px, 1.75vh, 17px);
+  font-size: clamp(13px, 1.75cqh, 17px);
   border-radius: 30px;
   color: white;
   background: #133351df;
@@ -291,11 +293,11 @@ h1 img { width: 100%; height: auto }
   padding: .38em 1em;
   margin: 0 auto;
 }
-#start { font-size: clamp(19px, 2.81vh, 27px); min-width: 230px; padding-bottom: 3px; min-height: 61px }
+#start { font-size: clamp(19px, 2.81cqh, 27px); min-width: 230px; padding-bottom: 3px; min-height: 61px }
 #start .icon { width: 1.04em }
 #guest { color: white; padding: .75em 1.7em; font-size: 18px; background: var(--ink); border-radius: 18px }
 .meter {
-  font-size: clamp(18px, 2.65vh, 26px);
+  font-size: clamp(18px, 2.65cqh, 26px);
   color: var(--milk);
   border: 2px solid #ffffffdc;
   background: #153356f2;
@@ -308,7 +310,7 @@ h1 img { width: 100%; height: auto }
 .meter .icon-star { stroke: #ffcf36 }
 .divider { height: 1em; width: 2px; background: #c0e2ff66; margin: 0 .31em }
 #score { color: #ffde49 }
-.cue { margin-top: 5px; font-size: clamp(12px, 1.64vh, 17px) }
+.cue { margin-top: 5px; font-size: clamp(12px, 1.64cqh, 17px) }
 #announcement { color: #ffe67f }
 .vitals { position: absolute; top: var(--top); left: var(--left); display: grid; gap: 6px }
 #invite:not([hidden]) ~ #tools { z-index: 2 }
@@ -326,7 +328,7 @@ body[data-online=yes] .vitals { top: calc(var(--top) + 55px) }
   border-radius: 21px;
   border: 2px solid #ffffffd9;
   padding: 10px 20px 11px;
-  font-size: clamp(14px, 1.82vh, 18px);
+  font-size: clamp(14px, 1.82cqh, 18px);
 }
 #wave { color: #b7e7ff; font-size: .84em; padding-right: .72em }
 #hazard { color: #ffe174; font-size: 1.14em }
@@ -338,7 +340,7 @@ body[data-online=yes] .vitals { top: calc(var(--top) + 55px) }
   top: 41%;
   left: 50%;
   transform: translate(-50%,-50%) rotate(-4deg);
-  font-size: clamp(40px, min(8vw, 10vh), 90px);
+  font-size: clamp(40px, min(8cqw, 10cqh), 90px);
   line-height: 1.4;
   font-weight: 1000;
   white-space: nowrap;
@@ -376,7 +378,7 @@ kbd {
   border-radius: 6px;
   margin: 0 1px;
 }
-.actions { right: var(--right); gap: clamp(8px, .85vw, 15px); bottom: calc(var(--bottom) + 6px) }
+.actions { right: var(--right); gap: clamp(8px, .85cqw, 15px); bottom: calc(var(--bottom) + 6px) }
 .tool {
   padding: .6em;
   display: flex;
@@ -405,7 +407,7 @@ kbd {
 #faces img { width: 88% }
 #faces kbd { position: absolute; bottom: -12px; font-size: 11px }
 #pad {
-  width: clamp(95px, 20vw, 139px);
+  width: clamp(95px, 20cqw, 139px);
   aspect-ratio: 1;
   border-radius: 50%;
   border: 3px solid #173455ad;
@@ -427,21 +429,21 @@ kbd {
 
 dialog {
   color: var(--ink);
-  width: min(395px, 92vw);
+  width: min(395px, 92cqw);
   padding: 34px 29px 27px;
   border: 4px solid var(--ink);
   border-radius: 30px;
   background: var(--milk);
   box-shadow: inset 0 -7px #e7dcc8, 0 7px var(--ink), 0 18px 38px #16386052;
   overflow: auto;
-  max-height: 89dvh;
+  max-height: 89cqh;
   text-align: center;
   touch-action: pan-y;
   animation: unfold .19s ease-out;
 }
 dialog::backdrop { background: #102e56a1; backdrop-filter: blur(5px) }
 dialog[open] { pointer-events: auto }
-dialog h2 { font-size: clamp(22px, 4vh, 29px); letter-spacing: .015em; font-weight: 1000; margin-bottom: 21px }
+dialog h2 { font-size: clamp(22px, 4cqh, 29px); letter-spacing: .015em; font-weight: 1000; margin-bottom: 21px }
 dialog .circle { position: absolute; top: 12px; right: 12px; width: 33px; height: 33px; border-width: 0; box-shadow: none; background: #e0ecf4; font-size: 14px }
 dialog p, dialog label { font-size: 15px; font-weight: 600; line-height: 1.6; color: #31526e }
 dialog input {
@@ -460,37 +462,37 @@ dialog .gold, dialog #selectLink { display: flex; width: 100%; margin-top: 18px;
 dialog .row { display: flex; justify-content: center; gap: 13px; margin-top: 21px }
 dialog .row button { width: auto; padding: 0 .92em; flex: 1; margin: 0; font-size: 16px }
 .text-button { padding: 0; background: none; border: 0; box-shadow: none; color: #25598a; font-size: 15px; margin: 11px 0 -9px }
-#manual { width: min(500px, 92vw) }
+#manual { width: min(500px, 92cqw) }
 #manual p, #manual li { text-align: left; margin-top: 9px }
 #manual p b { color: #9e4400 }
 #manual ul { padding: 10px 0 16px; list-style: none; border-block: 2px dashed #ddcda8; margin-top: 15px }
 #manual li { display: flex; align-items: center; gap: .75em; font-size: 15px; line-height: 1.5 }
 #manual li .icon { color: #0d8297 }
 #manual #manualNote { font-size: 14px; color: #44647e }
-#result { width: min(435px, 92vw) }
+#result { width: min(435px, 92cqw) }
 #result h2 { margin: 5px 0 11px }
 .results-heading { display: flex; align-items: center; justify-content: center; gap: 14px }
 #savePhoto { display: none; min-height: 36px; padding: 0 .8em; border-radius: 18px; border-width: 2px; background: #ffdf76; box-shadow: 0 2px var(--ink); font-size: 14px; margin-bottom: 7px }
 body[data-finish=win] #savePhoto { display: inline-flex }
 #savePhoto .icon { width: 1.25em; height: 1.25em }
-#achievements { padding: 0; margin: 13px auto; list-style: none; font-size: 15px; max-height: 42dvh; overflow-y: auto; touch-action: pan-y }
+#achievements { padding: 0; margin: 13px auto; list-style: none; font-size: 15px; max-height: 42cqh; overflow-y: auto; touch-action: pan-y }
 #achievements li { display: flex; gap: 5px; justify-content: space-between; padding: 9px; border-bottom: 2px dashed #e5d6ab }
 #achievements li strong { overflow: hidden; white-space: nowrap; text-overflow: ellipsis }
 #achievements li span { color: #2e6988; white-space: nowrap }
 #waiting { margin-top: 16px }
 @keyframes unfold { from { opacity: .25; transform: scale(.93) translateY(12px) } }
 
-@media (min-aspect-ratio: 109/100) and (min-width: 980px) {
+@container game (min-aspect-ratio: 109/100) and (min-width: 980px) {
   .mission { display: flex; align-items: center; gap: 6px; padding-right: 1em; background: #153356f2; border-radius: 28px; box-shadow: 0 3px #112b4c45; border: 2px solid white }
   .meter { box-shadow: none; border: none; background: none; padding: .3em .77em; min-height: 38px }
   .cue { margin: 0; padding: 0 0 0 1em; background: transparent; border-left: 1px solid #ffffff69; border-radius: 0 }
 }
-@media (min-aspect-ratio: 109/100) and (max-width: 1050px) {
-  .modes { width: 35vw }
+@container game (min-aspect-ratio: 109/100) and (max-width: 1050px) {
+  .modes { width: 35cqw }
   .modes button { font-size: 14px }
   .modes #create { font-size: 21px }
   .modes button .icon { width: 1.12em }
-  .welcome { width: 39vw }
+  .welcome { width: 39cqw }
   #picker { font-size: 14px }
   .actions { gap: 7px }
   .tool { width: 54px; height: 62px; border-radius: 18px }
@@ -521,18 +523,18 @@ body[data-finish=win] #savePhoto { display: inline-flex }
   #emote { right: 136px; top: 0; background: #fffef1dc }
   #faces { padding-bottom: 10px; bottom: calc(var(--bottom) + 145px) }
 }
-@media (max-aspect-ratio: 108/100) {
-  :root { --title-x: 50%; --hero-x: 50%; --frame: 16px }
+@container game (max-aspect-ratio: 108/100) {
+  main { --title-x: 50%; --hero-x: 50%; --frame: 16px }
   .welcome {
-    top: max(2.9dvh, env(safe-area-inset-top));
+    top: max(2.9cqh, var(--inset-top));
     bottom: auto;
-    width: min(51vw, 33dvh);
-    gap: .4dvh;
+    width: min(51cqw, 33cqh);
+    gap: .4cqh;
   }
-  .promise { font-size: clamp(11px, 1.55vh, 15px); padding: .29em .84em; gap: .45em; letter-spacing: 0 }
-  .modes { top: auto; bottom: max(4.2dvh, calc(var(--bottom) + 6px)); width: min(83vw, 42dvh, 450px); gap: 15px 4% }
-  .modes #create { min-height: clamp(54px, 7.1dvh, 80px); font-size: clamp(21px, 2.85dvh, 30px) }
-  .modes button { min-height: clamp(46px, 5.8dvh, 66px); font-size: clamp(15px, 1.96dvh, 20px); border-radius: 18px }
+  .promise { font-size: clamp(11px, 1.55cqh, 15px); padding: .29em .84em; gap: .45em; letter-spacing: 0 }
+  .modes { top: auto; bottom: max(4.2cqh, calc(var(--bottom) + 6px)); width: min(83cqw, 42cqh, 450px); gap: 15px 4% }
+  .modes #create { min-height: clamp(54px, 7.1cqh, 80px); font-size: clamp(21px, 2.85cqh, 30px) }
+  .modes button { min-height: clamp(46px, 5.8cqh, 66px); font-size: clamp(15px, 1.96cqh, 20px); border-radius: 18px }
   #picker { top: 63%; font-size: 15px }
   #picker .circle { min-width: 40px; min-height: 40px }
   #edit { min-height: 41px; padding: 0 1em; min-width: 7.4em }
@@ -559,12 +561,12 @@ body[data-finish=win] #savePhoto { display: inline-flex }
   #event { padding: 8px 14px; font-size: 13px }
   #toast { top: 23%; font-size: 13px }
 }
-@media (max-aspect-ratio: 108/100) and (max-width: 585px) {
-  :root { --top: max(13px, env(safe-area-inset-top)); --bottom: max(18px, env(safe-area-inset-bottom)); --frame: 12px }
+@container game (max-aspect-ratio: 108/100) and (max-width: 585px) {
+  main { --top: max(13px, var(--inset-top)); --bottom: max(18px, var(--inset-bottom)); --frame: 12px }
   #story { flex-direction: column; font-size: 10px; border-radius: 16px; padding: 6px 7px; gap: .15em }
   #story img { width: 32px; height: 23px }
-  .welcome { width: min(57vw, 34dvh); top: max(6dvh, calc(var(--top) + 22px)) }
-  .modes { width: min(88vw, 47dvh) }
+  .welcome { width: min(57cqw, 34cqh); top: max(6cqh, calc(var(--top) + 22px)) }
+  .modes { width: min(88cqw, 47cqh) }
   #picker { top: 61.4%; gap: 9px }
   #picker .circle { font-size: 15px }
   #edit { font-size: 15px }
@@ -586,16 +588,16 @@ body[data-finish=win] #savePhoto { display: inline-flex }
   #use { right: 59px }
   #jump { width: 71px; height: 71px; font-size: 13px }
   #faces { bottom: calc(var(--bottom) + 131px) }
-  #pad { width: clamp(98px, 30vw, 132px) }
+  #pad { width: clamp(98px, 30cqw, 132px) }
   #countdown { top: 45% }
-  #toast { max-width: 94vw; white-space: normal; width: max-content }
+  #toast { max-width: 94cqw; white-space: normal; width: max-content }
   dialog { padding-inline: 19px }
   dialog h2 { font-size: 22px }
   dialog .row button { padding: 0 .61em }
   #achievements li { font-size: 13px }
 }
-@media (max-aspect-ratio: 108/100) and (max-height: 754px) {
-  .welcome { width: min(54vw, 29dvh); top: max(3.7dvh, calc(var(--top) + 6px)) }
+@container game (max-aspect-ratio: 108/100) and (max-height: 754px) {
+  .welcome { width: min(54cqw, 29cqh); top: max(3.7cqh, calc(var(--top) + 6px)) }
   #picker { top: 60% }
   .modes { bottom: var(--bottom); gap: 13px 4% }
   #launch, #event { bottom: calc(var(--bottom) + 122px) }
@@ -603,11 +605,11 @@ body[data-finish=win] #savePhoto { display: inline-flex }
   #launch p { font-size: 11px }
   #event { padding: 6px 14px; font-size: 12px }
 }
-@media (max-aspect-ratio: 108/100) and (max-height: 625px) {
-  .welcome { top: 2dvh; width: 30dvh }
+@container game (max-aspect-ratio: 108/100) and (max-height: 625px) {
+  .welcome { top: 2cqh; width: 30cqh }
   .welcome .promise, #animal { display: none }
   #picker { top: 62% }
-  .modes { width: 85vw }
+  .modes { width: 85cqw }
   .modes #create { min-height: 47px; font-size: 18px }
   .modes button { min-height: 43px; font-size: 14px }
   #launch p { display: none }
@@ -616,19 +618,19 @@ body[data-finish=win] #savePhoto { display: inline-flex }
   #event { padding: 4px 10px; font-size: 11px }
   .room-sign, .mission { top: calc(var(--top) + 46px) }
 }
-@media (min-aspect-ratio: 109/100) and (max-height: 625px) {
-  :root { --top: max(10px, env(safe-area-inset-top)); --frame: 14px; --bottom: max(15px, env(safe-area-inset-bottom)) }
-  .welcome { gap: 1vh; width: min(37vw, 56vh); bottom: 48% }
-  .promise { font-size: clamp(10px, 2.26vh, 14px); padding: .25em .9em; gap: .46em; letter-spacing: 0 }
-  .modes { width: min(34.6vw, 64vh); gap: 12px 4%; top: 57% }
-  .modes button { min-height: clamp(39px, 8.9vh, 49px); font-size: clamp(12px, 2.94vh, 16px); border-width: 2px; border-radius: 15px }
-  .modes #create { min-height: clamp(45px, 10.31vh, 62px); font-size: clamp(16px, 4vh, 21px); border-radius: 17px; border-width: 2.5px }
+@container game (min-aspect-ratio: 109/100) and (max-height: 625px) {
+  main { --top: max(10px, var(--inset-top)); --frame: 14px; --bottom: max(15px, var(--inset-bottom)) }
+  .welcome { gap: 1cqh; width: min(37cqw, 56cqh); bottom: 48% }
+  .promise { font-size: clamp(10px, 2.26cqh, 14px); padding: .25em .9em; gap: .46em; letter-spacing: 0 }
+  .modes { width: min(34.6cqw, 64cqh); gap: 12px 4%; top: 57% }
+  .modes button { min-height: clamp(39px, 8.9cqh, 49px); font-size: clamp(12px, 2.94cqh, 16px); border-width: 2px; border-radius: 15px }
+  .modes #create { min-height: clamp(45px, 10.31cqh, 62px); font-size: clamp(16px, 4cqh, 21px); border-radius: 17px; border-width: 2.5px }
   #tools { gap: 8px }
-  #tools button, #picker .circle { width: 36px; height: 36px; font-size: 13px; border-width: 2px }
+  #tools button, #picker .circle { width: 42px; height: 42px; font-size: 13px; border-width: 2px }
   #picker { top: 74%; font-size: 13px }
-  #edit { min-height: 35px; border-width: 2px }
+  #edit { min-height: 42px; border-width: 2px }
   #animal { font-size: 11px }
-  #story, #invite { min-height: 34px; font-size: 12px; border-width: 2px; padding: 0 10px }
+  #story, #invite { min-height: 40px; font-size: 12px; border-width: 2px; padding: 0 10px }
   #story img { width: 24px }
   #hearts .icon { width: 21px; height: 21px }
   body[data-online=yes] .vitals { top: calc(var(--top) + 43px) }
@@ -643,73 +645,160 @@ body[data-finish=win] #savePhoto { display: inline-flex }
   #event { border-radius: 14px; font-size: 11px; padding: 4px 12px }
   #avoid { margin-top: 0 }
   #keys { padding: 5px 7px; font-size: 11px }
-  .actions { transform: scale(.85); transform-origin: bottom right }
-  #pad { width: min(27vh, 119px) }
+  .actions { transform-origin: bottom right }
+  #pad { width: clamp(102px, 30cqh, 128px) }
   #faces { bottom: calc(var(--bottom) + 110px) }
   .nametag { font-size: 9px }
   #toast { top: 21%; font-size: 12px }
 }
-@media (min-aspect-ratio: 109/100) and (max-height: 380px) {
+@container game (min-aspect-ratio: 109/100) and (max-height: 380px) {
   .modes button .icon:not(.icon-next) { display: none }
   #animal { display: none }
   .modes { top: 55% }
   .modes #create { min-height: 42px }
-  .modes button { min-height: 35px }
+  .modes button { min-height: 42px }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important }
 }
 
-@media (max-width: 374px) and (max-aspect-ratio: 108/100) {
+@container game (max-width: 374px) and (max-aspect-ratio: 108/100) {
   body[data-online=yes] .vitals { top: calc(var(--top) + 49px) }
   #hearts .icon { width: 18px; height: 18px }
   #condition { max-width: 65px; text-align: center }
   .meter { font-size: 15px; min-height: 33px; padding: .19em .66em }
-  .cue { font-size: 11px; max-width: 61vw; white-space: normal; text-wrap: balance }
+  .cue { font-size: 11px; max-width: 61cqw; white-space: normal; text-wrap: balance }
   #tools { gap: 5px }
   #tools .circle { width: 36px; height: 36px }
 }
-@media (min-aspect-ratio: 109/100) and (max-width: 979px) {
+@container game (min-aspect-ratio: 109/100) and (max-width: 979px) {
   .mission { display: flex; align-items: center; background: #153356f2; border-radius: 20px; border: 1.5px solid #fff }
   .meter { min-height: 32px; padding: 4px 11px; font-size: 15px; border: none; box-shadow: none; background: none }
-  .cue { font-size: 11px; margin: 0; border-left: 1px solid #ffffff78; padding-block: 0; background: none; border-radius: 0; max-width: max(120px, 100vw - 480px); white-space: normal; text-wrap: balance }
+  .cue { font-size: 11px; margin: 0; border-left: 1px solid #ffffff78; padding-block: 0; background: none; border-radius: 0; max-width: max(120px, 100cqw - 480px); white-space: normal; text-wrap: balance }
 }
-@media (min-aspect-ratio: 109/100) and (max-width: 665px) {
+@container game (min-aspect-ratio: 109/100) and (max-width: 665px) {
   .mission { flex-direction: column; border-radius: 13px }
   .meter { min-height: 22px; padding: 0 10px; font-size: 13px }
   .cue { border: none; padding: 1px 8px 3px; font-size: 10px }
   #invite span { display: none }
-  .actions { transform: scale(.76) }
+  .actions { transform: none }
   #event { padding: 4px 7px; font-size: 10px }
 }
 
 body[data-finish] :is(.mission, .vitals, #tools, #event, #toast) { display: none }
-body[data-finish=win] #countdown { font-size: min(5vw, 9vh); left: 23%; top: 50% }
+body[data-finish=win] #countdown { font-size: min(5cqw, 9cqh); left: 23%; top: 50% }
 body[data-finish=win] #result {
-  inset: 0 auto 0 4.5vw;
-  width: min(36vw, 495px);
+  inset: 0 auto 0 4.5cqw;
+  width: min(36cqw, 495px);
   margin: auto 0;
 }
 body[data-finish=win] #result::backdrop { background: transparent; backdrop-filter: none }
-@media (max-aspect-ratio: 108/100) {
-  body[data-finish=win] #countdown { left: 50%; top: 65%; font-size: 10vw }
-  body[data-finish=win] #result { inset: auto 0 4dvh; margin: 0 auto; width: min(92vw, 412px); padding: 19px; max-height: 48dvh }
-  body[data-finish=win] #achievements { max-height: max(61px, calc(48dvh - 207px)) }
+@container game (max-aspect-ratio: 108/100) {
+  body[data-finish=win] #countdown { left: 50%; top: 65%; font-size: 10cqw }
+  body[data-finish=win] #result { inset: auto 0 4cqh; margin: 0 auto; width: min(92cqw, 412px); padding: 19px; max-height: 48cqh }
+  body[data-finish=win] #achievements { max-height: max(61px, calc(48cqh - 207px)) }
 }
-@media (max-height: 638px), (min-aspect-ratio: 109/100) and (max-width: 940px) {
+@container game (max-height: 638px) or ((min-aspect-ratio: 109/100) and (max-width: 940px)) {
   body[data-finish=win] #result { padding: 14px 12px 19px; font-size: 12px }
   body[data-finish=win] #result :is(button, li, p) { font-size: 12px }
   body[data-finish=win] #result h2 { font-size: 18px }
   body[data-finish=win] #result button { min-height: 38px }
-  body[data-finish=win] #achievements { max-height: 20dvh; margin: 6px auto }
+  body[data-finish=win] #achievements { max-height: 20cqh; margin: 6px auto }
   #achievements li { padding-inline: 2px }
   .results-heading { gap: 5px }
   body[data-finish=win] #savePhoto { font-size: 11px; padding-inline: 7px; min-height: 31px }
 }
-@media (min-aspect-ratio: 109/100) and (max-width: 800px) {
-  body[data-finish=win] #result { width: 41vw; left: 3vw }
+@container game (min-aspect-ratio: 109/100) and (max-width: 800px) {
+  body[data-finish=win] #result { width: 41cqw; left: 3cqw }
 }
-@media (max-height: 638px) and (max-aspect-ratio: 108/100) {
-  body[data-finish=win] #achievements { max-height: 14dvh }
+@container game (max-height: 638px) and (max-aspect-ratio: 108/100) {
+  body[data-finish=win] #achievements { max-height: 14cqh }
   body[data-finish=win] #result .row { margin-top: 10px }
+}
+
+body[data-turned][data-finish=win] #result:modal {
+  inset: 22.5dvh auto auto 50%;
+  margin: 0;
+}
+@container game (max-height: 500px) and (min-aspect-ratio: 109/100) {
+  .modes button { min-height: 44px }
+  @media (pointer: coarse), (max-width: 790px) {
+    .actions {
+      --key: clamp(48px, 13cqh, 60px);
+      width: calc(var(--key) * 2.52);
+      height: calc(var(--key) * 2.54);
+    }
+    .actions .tool { width: var(--key); height: var(--key); padding: 0; gap: 0 }
+    .actions .tool .icon { width: 1.64em; height: 1.64em }
+    #jump { width: calc(var(--key) * 1.32); height: calc(var(--key) * 1.32) }
+    #use { right: .18em; top: 0 }
+    #dash { right: auto; left: 0; bottom: .33em }
+    #emote { right: auto; left: .45em; top: .9em }
+    #faces { bottom: calc(var(--bottom) + 35cqh); z-index: 1 }
+  }
+  dialog { padding: 18px 24px 20px }
+  dialog .circle { width: 38px; height: 38px; top: 7px; right: 8px }
+  dialog h2 { font-size: 20px; margin-bottom: 10px }
+  dialog input { min-height: 44px; font-size: 17px; margin: 8px 0 }
+  dialog .gold, dialog #selectLink { min-height: 44px; margin-top: 10px; font-size: 16px }
+  .text-button { min-height: 38px }
+  #manual p, #manual li, dialog p, dialog label { font-size: 14px }
+  #manual button.gold { margin-bottom: 5px }
+}
+@container game (max-height: 625px) and (min-aspect-ratio: 155/100) {
+  .mission, #event {
+    width: clamp(124px, 22cqw, 222px);
+    border-radius: 17px;
+    translate: none;
+    padding: 7px;
+    white-space: normal;
+    line-height: 1.4;
+    text-wrap: balance;
+    font-size: clamp(11px, 3.1cqh, 15px);
+  }
+  .mission {
+    display: flex;
+    flex-direction: column;
+    left: var(--left);
+    top: 25%;
+    background: #153356f2;
+    border: 2px solid white;
+  }
+  body[data-online=yes] .mission { top: calc(var(--top) + 108px) }
+  .meter {
+    padding: 0;
+    border: 0;
+    background: none;
+    min-height: 23px;
+    gap: .35em;
+    font-size: 1.31em;
+    box-shadow: none;
+    white-space: nowrap;
+  }
+  .divider { margin-inline: .07em }
+  .cue { font-size: 1em; margin: 4px 0 0; max-width: none; padding: 4px 0 0; background: none; border: none; border-top: 1px solid #ffffff50; border-radius: 0 }
+  #event { left: auto; right: var(--right); bottom: auto; top: 25% }
+  #wave { display: block; padding: 0; font-size: .94em }
+  #avoid { margin-top: 2px }
+  #condition { margin: 0; max-width: 110px; font-size: 12px; padding: 3px 8px }
+  #tools { gap: 7px }
+  .nametag { font-size: clamp(10px, 2.8cqh, 14px) }
+  #hearts .icon { width: 25px; height: 25px }
+  #toast { top: 11% }
+}
+@container game (max-width: 680px) and (min-aspect-ratio: 109/100) {
+  #match:not([hidden]) ~ #tools #expand { display: none }
+  .meter { font-size: 12px; letter-spacing: -.03em; gap: .24em }
+  #story { font-size: 11px; padding: 0 7px; gap: 4px }
+  #story img { width: 19px }
+  #story .icon { display: none }
+  #tools { gap: 5px }
+  .room-sign { padding: 4px 9px; gap: .37em }
+  #picker { gap: .35em }
+  #edit { padding: 0 .76em }
+  #myName { max-width: 6em }
+  #tools button, #picker .circle, #story, #invite { height: 40px; min-height: 40px }
+  #tools button, #picker .circle { width: 40px }
+  .vitals { gap: 3px }
+  body[data-online=yes] .mission { top: calc(var(--top) + 98px) }
 }

@@ -1,3 +1,4 @@
+import { localPoint, turned } from '../viewport'
 import {
   InstancedMesh, LineSegments, MathUtils, Mesh, PCFShadowMap, PerspectiveCamera, Scene, Sprite, Vector2, Vector3,
   WebGLRenderer, type Group,
@@ -164,8 +165,8 @@ export function createWorld(canvas: HTMLCanvasElement, sky: HTMLCanvasElement, t
   }
 
   function hitAt(x: number, y: number) {
-    const rect = canvas.getBoundingClientRect()
-    const point = new Vector2((x - rect.left) / width * 2 - 1, 1 - (y - rect.top) / height * 2)
+    const pos = localPoint(x, y)
+    const point = new Vector2(pos.x / width * 2 - 1, 1 - pos.y / height * 2)
     if (controls.phase() === 'flying') flight.route.steer(point.x / Math.min(.62, .88 * height / width))
     if (controls.phase() === 'choosing') return island.pick(point, camera)
   }
@@ -174,7 +175,7 @@ export function createWorld(canvas: HTMLCanvasElement, sky: HTMLCanvasElement, t
   canvas.addEventListener('pointermove', e => {
     if (e.isPrimary) {
       if (drag) {
-        const delta = (e.clientX - drag.x) / width
+        const delta = (localPoint(e.clientX, e.clientY).x - drag.x) / width
         if (controls.view()) controls.turn(drag.initial + delta * 3.5)
         else swivel = MathUtils.clamp(drag.initial - delta * 3.25, -1.38, 1.38)
         dirty = true
@@ -187,7 +188,7 @@ export function createWorld(canvas: HTMLCanvasElement, sky: HTMLCanvasElement, t
   canvas.addEventListener('pointerdown', e => {
     if (!e.isPrimary || e.button !== 0) return
     if (controls.phase() === 'reading' || controls.phase() === 'delivered') {
-      drag = { x: e.clientX, initial: controls.view() ? controls.angle() : swivel }
+      drag = { x: localPoint(e.clientX, e.clientY).x, initial: controls.view() ? controls.angle() : swivel }
       if (e.isTrusted) canvas.setPointerCapture(e.pointerId)
     } else down = hitAt(e.clientX, e.clientY)
   }, options)
@@ -199,7 +200,9 @@ export function createWorld(canvas: HTMLCanvasElement, sky: HTMLCanvasElement, t
     down = undefined
   }, options)
   canvas.addEventListener('pointerleave', () => highlight(), options)
-  canvas.addEventListener('pointercancel', () => { down = undefined; drag = undefined }, options)
+  const cancelDrag = () => { down = undefined; drag = undefined }
+  canvas.addEventListener('pointercancel', cancelDrag, options)
+  turned.addEventListener('change', cancelDrag, options)
   window.addEventListener('keydown', e => {
     if (controls.phase() === 'flying' && ['ArrowLeft', 'ArrowRight'].includes(e.key)) {
       e.preventDefault()

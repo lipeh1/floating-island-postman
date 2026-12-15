@@ -1,3 +1,4 @@
+import { localPoint, viewport } from '../viewport'
 import {
   Color, DirectionalLight, Fog, Group, HemisphereLight, MathUtils, OrthographicCamera, PCFShadowMap, Raycaster,
   Scene, Vector2, Vector3, WebGLRenderer,
@@ -32,7 +33,8 @@ function cast(copy: Copy) {
   let chosen: Animal = animals[0]
   let changed = -100
   function pick(camera: OrthographicCamera, x: number, y: number) {
-    pointer.set(x * 2 / innerWidth - 1, 1 - y * 2 / innerHeight)
+    const point = localPoint(x, y)
+    pointer.set(point.x * 2 / viewport.width - 1, 1 - point.y * 2 / viewport.height)
     ray.setFromCamera(pointer, camera)
     const hit = ray.intersectObjects(actors.map(a => a.root), true)[0]
     if (!hit) return
@@ -102,7 +104,7 @@ export async function createPartyScene({ canvas, day, night, labels, lost }: Vie
   renderer.shadowMap.type = PCFShadowMap
   renderer.shadowMap.autoUpdate = false
   const reduced = matchMedia('(prefers-reduced-motion: reduce)')
-  let ratio = innerWidth / innerHeight
+  let ratio = viewport.width / viewport.height
   let lastHome = false, prev = 0, shadowTime = -1, dirty = true
   let choice: Animal | undefined
   let slide = 0
@@ -112,24 +114,25 @@ export async function createPartyScene({ canvas, day, night, labels, lost }: Vie
   const options = new AbortController()
 
   function size() {
-    ratio = innerWidth / innerHeight
+    ratio = viewport.width / viewport.height
     dirty = true
-    renderer.setPixelRatio(Math.min(devicePixelRatio, 2, Math.sqrt(2300000 / (innerWidth * innerHeight))))
-    renderer.setSize(innerWidth, innerHeight, false)
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 2, Math.sqrt(2300000 / (viewport.width * viewport.height))))
+    renderer.setSize(viewport.width, viewport.height, false)
   }
-  function frameCamera(home: boolean, player: Player | undefined, dt: number, winner: boolean) {
+  function frameCamera(home: boolean, player: Player | undefined, dt: number, winner: boolean, playing: boolean) {
     const tall = ratio <= 1.08
-    // 竖屏上方显示房间与进度，下方留给摇杆和事件提示。
-    const topPad = innerHeight <= 625 ? 120 : 153
-    const bottomPad = innerHeight <= 625 ? 195 : innerHeight <= 754 ? 220 : 245
-    const usable = Math.max(innerHeight * .47, innerHeight - topPad - bottomPad)
-    const boardHeight = tall ? Math.max(16.45 * innerHeight / usable, 15.15 / ratio)
-      : Math.max(innerHeight < 630 ? 22.95 : 20.45, 20.9 / ratio)
+    // 横握手机时两侧放提示，中央留出整片场地。等待区仍要为开始按钮留白。
+    const wide = playing && ratio >= 1.55 && viewport.height <= 625
+    const topPad = viewport.height <= 625 ? 120 : 153
+    const bottomPad = viewport.height <= 625 ? 195 : viewport.height <= 754 ? 220 : 245
+    const usable = Math.max(viewport.height * .47, viewport.height - topPad - bottomPad)
+    const boardHeight = tall ? Math.max(16.45 * viewport.height / usable, 15.15 / ratio)
+      : wide ? Math.max(16.75, 32 / ratio) : Math.max(viewport.height < 630 ? 22.95 : 20.45, 20.9 / ratio)
     const height = winner ? (tall ? Math.max(22, 11 / ratio) : Math.max(11.47, 17.2 / ratio)) : home
       ? tall ? Math.max(18.42, 10.55 / ratio) : Math.max(10.33, 16.54 / ratio)
       : boardHeight
     const width = height * ratio
-    const angle = home || winner ? .302 : .935
+    const angle = home || winner ? .302 : wide ? .798 : .935
     if (winner) {
       target.set(tall ? 0 : -width * .181, tall ? 1.12 - height * .248 : 1.165, 0)
     } else if (home) {
@@ -138,7 +141,7 @@ export async function createPartyScene({ canvas, day, night, labels, lost }: Vie
       const destination = MathUtils.clamp(player.x * .67, Math.min(0, width * .5 - 10.32),
         Math.max(0, (player.x > 8 ? 17.1 : 10.32) - width * .45))
       slide = MathUtils.lerp(slide, destination, reduced.matches || lastHome ? 1 : 1 - Math.exp(-dt * 8))
-      const rise = tall ? (bottomPad - topPad) * height / (2 * innerHeight * Math.sin(angle)) : 0
+      const rise = tall ? (bottomPad - topPad) * height / (2 * viewport.height * Math.sin(angle)) : 0
       target.set(slide, .09, rise)
     }
     Object.assign(camera, { left: -width / 2, right: width / 2, top: height / 2, bottom: -height / 2 })
@@ -165,7 +168,7 @@ export async function createPartyScene({ canvas, day, night, labels, lost }: Vie
     const t = reduced.matches ? 0 : now / 1000
     prev = now
     const winner = game?.phase === 'win'
-    frameCamera(home, player, dt, winner)
+    frameCamera(home, player, dt, winner, game?.phase === 'play')
     menu.root.visible = home
     stage.root.visible = !home && !winner
     finale.root.visible = winner
@@ -199,10 +202,12 @@ export async function createPartyScene({ canvas, day, night, labels, lost }: Vie
 
   size()
   const { signal } = options
-  window.addEventListener('resize', () => { size(); sky.layout() }, { signal })
+  const observer = new ResizeObserver(() => { size(); sky.layout() })
+  observer.observe(canvas)
   reduced.addEventListener('change', () => { dirty = true }, { signal })
   canvas.addEventListener('webglcontextlost', e => {
     e.preventDefault()
+    observer.disconnect()
     options.abort()
     lost()
   }, { signal })

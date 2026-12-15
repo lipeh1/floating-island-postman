@@ -92,9 +92,9 @@ test.describe('窄屏手册与投递', () => {
     await page.locator('#sound').tap()
     await page.locator('#depart').tap()
     const mail = (await page.locator('#dragMail').boundingBox())!
-    await swipe(mail.x + mail.width / 2, mail.y + mail.height / 2, 293, 410)
+    await swipe(mail.x + mail.width / 2, mail.y + mail.height / 2, 194, 518)
     await page.locator('#openBook').tap()
-    await swipe(144, 281, 211, 281)
+    await swipe(194, 304, 194, 449)
     await expect(page.locator('#album')).toHaveClass(/aligned/)
     await page.locator('#shoot').tap()
     await expect(page.locator('#total')).toHaveText('1 / 3')

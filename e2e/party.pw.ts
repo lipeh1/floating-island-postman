@@ -125,7 +125,8 @@ test('输入房间码加入，屏幕摇杆与跳跃支持同时操作，移交�
     await expect(page.locator('#guest')).toBeVisible()
     const pad = await a.locator('#pad').boundingBox()
     const jump = await a.locator('#jump').boundingBox()
-    const stick = { x: pad!.x + pad!.width * .82, y: pad!.y + pad!.height / 2, id: 1 }
+    await expect.poll(() => a.locator('#stage').evaluate(el => [el.clientWidth, el.clientHeight])).toEqual([568, 320])
+    const stick = { x: pad!.x + pad!.width / 2, y: pad!.y + pad!.height * .82, id: 1 }
     const finger = { x: jump!.x + jump!.width / 2, y: jump!.y + jump!.height / 2, id: 2 }
     const cdp = await a.context().newCDPSession(a)
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [stick] })

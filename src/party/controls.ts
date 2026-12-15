@@ -1,6 +1,7 @@
 import { reactions } from '../content/party'
 import { emotes, normalize, type Emote } from '../game/archipelago'
 import { idle, type Input } from '../game/party'
+import { localPoint, turned } from '../viewport'
 import { gamePath } from '../paths'
 
 export const byId = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T
@@ -50,8 +51,10 @@ export function controls(active: () => boolean, explain: () => void) {
     if (event.pointerId !== pointer) return
     const box = pad.getBoundingClientRect()
     const r = box.width * .34
-    const x = (event.clientX - box.left - box.width / 2) / r
-    const z = (event.clientY - box.top - box.height / 2) / r
+    const center = localPoint(box.left + box.width / 2, box.top + box.height / 2)
+    const point = localPoint(event.clientX, event.clientY)
+    const x = (point.x - center.x) / r
+    const z = (point.y - center.y) / r
     joystick = Math.hypot(x, z) < .1 ? { x: 0, z: 0 } : normalize(x, z)
     knob.style.transform = 'translate(' + joystick.x * r + 'px,' + joystick.z * r + 'px)'
   }
@@ -115,6 +118,7 @@ export function controls(active: () => boolean, explain: () => void) {
     event.preventDefault()
   })
   window.addEventListener('keyup', e => down.delete(e.code))
+  turned.addEventListener('change', reset)
   window.addEventListener('blur', reset)
   document.addEventListener('visibilitychange', reset)
   function read(): Input {

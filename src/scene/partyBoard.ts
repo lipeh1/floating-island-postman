@@ -1,3 +1,4 @@
+import { viewport } from '../viewport'
 import {
   AdditiveBlending, CircleGeometry, DoubleSide, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial,
   OrthographicCamera, PointLight, RingGeometry, Vector3,
@@ -175,8 +176,8 @@ function participant(copy: Copy, parent: HTMLElement, player: Player) {
       spark.scale.setScalar(arc ? 2.8 : 2)
     }
     coord.set(x, view.position.y + (carrying ? 2.852 : p.hp ? 2.084 : 1.264), z).project(camera)
-    labels.el.style.transform = 'translate3d(' + Math.round((coord.x + 1) * innerWidth / 2) + 'px,' +
-      Math.round((1 - coord.y) * innerHeight / 2) + 'px,0) translate(-50%,-100%)'
+    labels.el.style.transform = 'translate3d(' + Math.round((coord.x + 1) * viewport.width / 2) + 'px,' +
+      Math.round((1 - coord.y) * viewport.height / 2) + 'px,0) translate(-50%,-100%)'
     labels.el.classList.toggle('self', self)
     labels.el.classList.toggle('receiver', p.id === receiver)
     const title = (p.bot ? '电脑·' : '') + p.name

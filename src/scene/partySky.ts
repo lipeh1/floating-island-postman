@@ -1,10 +1,11 @@
+import { viewport } from '../viewport'
 import { Group, Object3D, Vector3 } from 'three'
 
 type Clone = (name: string) => Group
 
 export function paint(canvas: HTMLCanvasElement, night: boolean,
-  width = Math.round(innerWidth * Math.min(devicePixelRatio, 1.4)),
-  height = Math.round(innerHeight * Math.min(devicePixelRatio, 1.4))) {
+  width = Math.round(viewport.width * Math.min(devicePixelRatio, 1.4)),
+  height = Math.round(viewport.height * Math.min(devicePixelRatio, 1.4))) {
   const c = canvas.getContext('2d')!
   let seed = 1902
   const random = () => {
@@ -108,7 +109,7 @@ export function partySky(clone: Clone, day: HTMLCanvasElement, night: HTMLCanvas
     night.style.opacity = String(darkness)
     const width = camera.right * 2, height = camera.top * 2
     const size = Math.min(width / 14, height / 10)
-    const mobile = innerHeight > innerWidth
+    const mobile = viewport.height > viewport.width
     objects.forEach(({ model, x, y, scale, bird }, i) => {
       let sx = x, sy = y
       if (!home) {

@@ -1,0 +1,36 @@
+/* 画布和界面共享一套横向尺寸，系统关闭自动旋转时也可以横握操作。 */
+html { overflow: hidden }
+body {
+  container: game / size;
+  position: fixed;
+  inset: 0 auto auto 0;
+  width: 100dvw;
+  height: 100dvh;
+  overflow: hidden;
+  isolation: isolate;
+  --inset-left: env(safe-area-inset-left);
+  --inset-right: env(safe-area-inset-right);
+  --inset-top: env(safe-area-inset-top);
+  --inset-bottom: env(safe-area-inset-bottom);
+}
+body[data-turned] {
+  width: 100dvh;
+  height: 100dvw;
+  transform-origin: 0 0;
+  transform: rotate(90deg) translateY(-100%);
+  --inset-left: env(safe-area-inset-top);
+  --inset-right: env(safe-area-inset-bottom);
+  --inset-top: env(safe-area-inset-right);
+  --inset-bottom: env(safe-area-inset-left);
+}
+
+/* 原生模态框处于浏览器的顶层，不会继承页面旋转。 */
+body[data-turned] dialog:modal {
+  position: fixed;
+  inset: 50% auto auto 50%;
+  margin: 0;
+  rotate: 90deg;
+  translate: -50% -50%;
+  max-width: 94dvh;
+  max-height: 90dvw;
+}

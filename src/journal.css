@@ -5,8 +5,8 @@
 }
 #closeBook {
   position: absolute;
-  left: max(26px, env(safe-area-inset-left));
-  top: max(23px, env(safe-area-inset-top));
+  left: max(26px, var(--inset-left));
+  top: max(23px, var(--inset-top));
   color: var(--gold);
 }
 .notebook {
@@ -14,8 +14,8 @@
   left: 18.3%;
   top: 51%;
   translate: -50% -50%;
-  width: min(30vw, 46vh, 458px);
-  font-size: clamp(15px, min(1.4vw, 2.26vh), 22px);
+  width: min(30cqw, 46cqh, 458px);
+  font-size: clamp(15px, min(1.4cqw, 2.26cqh), 22px);
   color: var(--ink);
   background: linear-gradient(94deg, #dcbc83, #ffeac1 6%, #fff2d6 17%, #fce7be);
   border-radius: .43em .91em .72em .42em;
@@ -69,7 +69,7 @@
 }
 #pages img {
   width: 38%;
-  max-width: 13.6vh;
+  max-width: 13.6cqh;
   border: 3px solid #fff8e5;
   box-shadow: 1px 2px 4px #43182661;
   rotate: -3deg;
@@ -114,7 +114,7 @@
 .photo-tools {
   text-align: center;
   position: absolute;
-  bottom: max(3.6vh, env(safe-area-inset-bottom));
+  bottom: max(3.6cqh, var(--inset-bottom));
   width: 59%;
   left: var(--view-x);
   translate: -50% 0;
@@ -123,15 +123,15 @@
 .photo-tools::before {
   content: '';
   position: absolute;
-  inset: -34px -4% -6vh;
+  inset: -34px -4% -6cqh;
   z-index: -1;
   background: radial-gradient(ellipse, #0c204fb8 8%, #13285c58 42%, transparent 72%);
 }
-#place { font: bold clamp(22px, 3.16vh, 32px) var(--serif); letter-spacing: .15em }
-#note { font-size: clamp(14px, 2vh, 19px); margin: .48em 0 .99em; line-height: 1.5 }
+#place { font: bold clamp(22px, 3.16cqh, 32px) var(--serif); letter-spacing: .15em }
+#note { font-size: clamp(14px, 2cqh, 19px); margin: .48em 0 .99em; line-height: 1.5 }
 #dial { position: relative; display: flex; gap: 16px; justify-content: center; align-items: center; padding-top: 36px }
 #dial .quiet { width: 52px; height: 52px; font: 31px Georgia, serif; padding: 0 }
-#dial .primary, #save { font-size: clamp(15px,2.13vh,20px); min-width: 10em }
+#dial .primary, #save { font-size: clamp(15px,2.13cqh,20px); min-width: 10em }
 #album:not(.aligned) #shoot {
   background: linear-gradient(#446896, #19385f);
   border-color: #f4d394;
@@ -142,7 +142,7 @@
   top: 0;
   left: 50%;
   translate: -50% 0;
-  width: min(28vw, 346px);
+  width: min(28cqw, 346px);
   height: 14px;
   background: repeating-linear-gradient(90deg, #ffebbeaa 0 1px, transparent 1px 5%);
   border-bottom: 1px solid var(--gold);
@@ -151,17 +151,17 @@
 .scale i { position: absolute; left: var(--aim); top: 51%; translate: -50% -50%; font-size: 28px; color: #ffcd54; z-index: 1 }
 .scale i::before { content: "★" }
 .aligned .scale i { filter: drop-shadow(0 0 6px #ffbf47); scale: 1.21 }
-@media (max-aspect-ratio: 97/100) {
+@container game (max-aspect-ratio: 97/100) {
   #album { --view-x: 50% }
-  #closeBook { top: max(13px,env(safe-area-inset-top)); left: max(13px, env(safe-area-inset-left)); padding: 0 1em }
+  #closeBook { top: max(13px,var(--inset-top)); left: max(13px, var(--inset-left)); padding: 0 1em }
   .notebook {
     top: auto;
     bottom: var(--safe);
     left: 50%;
     translate: -50% 0;
-    width: min(88%, 48vh);
+    width: min(88%, 48cqh);
     min-width: min(88%,340px);
-    font-size: clamp(14px, 1.8vh, 18px);
+    font-size: clamp(14px, 1.8cqh, 18px);
     padding: .59em .7em .56em 1.3em;
     rotate: -.54deg;
   }
@@ -172,28 +172,28 @@
   #total { bottom: 0 }
   #pages { grid-template-columns: repeat(3,minmax(0,1fr)); gap: .37em; margin: .6em 0 0 }
   #pages button { flex-direction: column; gap: .32em; font-size: .89em; padding: .38em .08em }
-  #pages img { width: 74%; max-width: 10vh; border-width: 2px }
+  #pages img { width: 74%; max-width: 10cqh; border-width: 2px }
   #pages button i { position: absolute; top: 0; right: .11em; background: var(--paper); border-radius: 50%; padding: .1em }
   #record { display: none }
   #album:not(.unsealed) #record { display: flex; min-height: 0; margin-top: .18em; padding: .4em 0 0 }
-  .finder { width: 88vw; top: 30%; height: 41% }
+  .finder { width: 88cqw; top: 30%; height: 41% }
   .finder i { width: 18px; height: 18px }
   .photo-tools { bottom: 24.6%; width: 97% }
   #note { margin: .29em auto .73em; font-size: 14px }
   #place { font-size: 20px }
-  .scale { width: 65vw }
+  .scale { width: 65cqw }
   #dial { padding-top: 29px }
   #dial .quiet { width: 46px; height: 46px }
 }
-@media (max-height: 730px) and (max-aspect-ratio: 97/100) {
-  .photo-tools { bottom: calc(17px + 23vh) }
+@container game (max-height: 730px) and (max-aspect-ratio: 97/100) {
+  .photo-tools { bottom: calc(17px + 23cqh) }
   .photo-tools h2 { display: none }
   .notebook { font-size: 13px }
-  #pages img { max-width: 8vh }
+  #pages img { max-width: 8cqh }
 }
-@media (min-aspect-ratio: 97/100) and (max-height: 630px) {
+@container game (min-aspect-ratio: 97/100) and (max-height: 630px) {
   #closeBook { left: 14px; top: 9px; min-height: 37px; font-size: 13px }
-  .notebook { top: 54%; left: 19.5%; width: min(31vw,57vh); font-size: clamp(12px,2.56vh,15px); padding: 1em 1em .75em 1.4em }
+  .notebook { top: 54%; left: 19.5%; width: min(31cqw,57cqh); font-size: clamp(12px,2.56cqh,15px); padding: 1em 1em .75em 1.4em }
   .notebook .subtitle { display: none }
   .notebook h2 { font-size: 1.32em }
   #total { bottom: .85em }
@@ -225,9 +225,9 @@
 #bonus img { width: 2.15em }
 #bonus:focus-visible { outline-color: var(--ink) }
 #afterword {
-  width: min(90vw, 24em);
+  width: min(90cqw, 24em);
   color: var(--paper);
-  font-size: clamp(15px,min(4vw,2.46vh),21px);
+  font-size: clamp(15px,min(4cqw,2.46cqh),21px);
   text-align: center;
   padding: 0;
   border: 0;
@@ -236,22 +236,22 @@
   pointer-events: auto;
 }
 #afterword::backdrop { background: #05142d99; backdrop-filter: blur(5px) }
-#afterword .letter { max-height: min(46dvh, 15em) }
+#afterword .letter { max-height: min(46cqh, 15em) }
 #fold { margin-top: -.9em }
 #afterword[open] { animation: unfold .34s ease-out }
 @keyframes unfold { from { transform: translateY(2.4em) rotate(7deg); opacity: 0 } }
-@media (max-width: 1200px), (max-height: 670px) {
+@container game (max-width: 1200px) or (max-height: 670px) {
   #bonus img { display: none }
   #bonus { right: 3.42em; bottom: .55em; min-height: 2.39em; font-size: .88em }
-  .notebook h2 { font-size: min(1.29em,2.7vw) }
+  .notebook h2 { font-size: min(1.29em,2.7cqw) }
 }
-@media (max-aspect-ratio: 97/100) {
+@container game (max-aspect-ratio: 97/100) {
   #bonus { bottom: -.16em; min-height: 2.42em; right: 4.15em }
   .notebook h2 { font-size: 1.15em }
   .notebook:has(#bonus:not([hidden])) header { padding-top: .44em }
   #bonus img { display: block }
 }
-@media (max-height: 420px) {
+@container game (max-height: 420px) {
   #afterword { font-size: 13px }
-  #afterword .letter { line-height: 1.38; max-height: 41vh }
+  #afterword .letter { line-height: 1.38; max-height: 41cqh }
 }

@@ -1,3 +1,4 @@
+import { fullscreen } from '../viewport'
 import './style.css'
 import { gamePath } from '../paths'
 import { companions } from '../content/party'
@@ -9,6 +10,8 @@ import { createSound } from '../sound'
 import { byId, controls } from './controls'
 import { hud } from './hud'
 import { online, practice, type Profile, type Session } from './session'
+
+fullscreen(byId('expand'))
 
 const url = new URL(location.href)
 if (url.searchParams.has('letter')) location.replace(gamePath('postman/') + url.search)

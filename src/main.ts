@@ -1,3 +1,4 @@
+import { localPoint, turned } from './viewport'
 import './style.css'
 import './journal.css'
 import { gamePath } from './paths'
@@ -121,7 +122,7 @@ function toss(id: string, missed: boolean, from?: { x: number; y: number }) {
   cancelToss()
   if (reduced.matches || !world) return
   const rect = dragMail.getBoundingClientRect()
-  const origin = { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }
+  const origin = localPoint(rect.left + rect.width / 2, rect.top + rect.height / 2)
   const slot = world.slot(id)
   const start = from ?? origin
   const at = (x: number, y: number, size: number, r: number) =>
@@ -154,14 +155,15 @@ dragMail.addEventListener('pointerdown', event => {
   previousHint = get('hint').textContent ?? ''
   dragging = event.pointerId
   const rect = dragMail.getBoundingClientRect()
-  center = { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }
+  center = localPoint(rect.left + rect.width / 2, rect.top + rect.height / 2)
   dragMail.setPointerCapture(event.pointerId)
   dragMail.classList.add('dragging')
 })
 dragMail.addEventListener('pointermove', event => {
   if (event.pointerId !== dragging) return
-  const dx = event.clientX - center.x
-  const dy = event.clientY - center.y
+  const point = localPoint(event.clientX, event.clientY)
+  const dx = point.x - center.x
+  const dy = point.y - center.y
   dragMail.style.transform = 'translate(' + dx + 'px,' + dy + 'px)'
   const id = world?.hitAt(event.clientX, event.clientY)
   if (over !== id) {
@@ -175,9 +177,10 @@ dragMail.addEventListener('pointerup', event => {
   if (event.pointerId !== dragging) return
   const id = world?.hitAt(event.clientX, event.clientY)
   release()
-  if (id) deliver(id, { x: event.clientX, y: event.clientY })
+  if (id) deliver(id, localPoint(event.clientX, event.clientY))
   else get('hint').textContent = '把信拖到红色或蓝色邮箱上再松手'
 })
+turned.addEventListener('change', release)
 dragMail.addEventListener('lostpointercapture', () => { if (dragging !== undefined) release() })
 
 // 只拦截游戏中的单指拖动，避免快速松手时浏览器识别为惯性滚动，吞掉下一次按钮点击。
