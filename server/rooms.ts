@@ -76,7 +76,8 @@ function step(room: Room, now: number) {
       room.next += CLOCK
     }
   }
-  if (now - room.published >= (done ? 1200 : 72)) broadcast(room)
+  const justEnded = !done && (room.game.phase === 'lost' || room.game.phase === 'win')
+  if (justEnded || now - room.published >= (done ? 1200 : 72)) broadcast(room)
 }
 
 interface UpgradeServer {

@@ -60,17 +60,17 @@ const failure = {
 
 export function online(profile: Profile, code: string, hooks: Connection) {
   let socket: WebSocket | undefined
+  let joining: WebSocket | undefined
   let token: string | undefined
   let id: number
   let session: Session | undefined
   let stopped = false
   let attempts = 0
   let retry = 0
-  let timer = 0
+  let watchdog = 0
   let lag = 0
   let last: Input = idle
   let sent = 0
-  let aliveAt = 0
 
   function send(cmd: Command) {
     if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify(cmd))
@@ -79,15 +79,16 @@ export function online(profile: Profile, code: string, hooks: Connection) {
   function close() {
     stopped = true
     clearTimeout(retry)
-    clearTimeout(timer)
+    clearTimeout(watchdog)
     send({ type: 'leave' })
     socket?.close()
+    joining?.close()
     socket = undefined
+    joining = undefined
   }
 
   function update(dt: number, read: () => Input) {
     if (!session || socket?.readyState !== WebSocket.OPEN) return
-    if (performance.now() - aliveAt > 7000) return socket.close()
     lag += dt
     while (lag >= STEP) {
       const input = read()
@@ -124,19 +125,24 @@ export function online(profile: Profile, code: string, hooks: Connection) {
   }
 
   function connect() {
+    if (stopped || joining) return
+    clearTimeout(retry)
     const endpoint = new URL('/api/party', location.href)
     endpoint.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:'
     const ws = new WebSocket(endpoint)
-    socket = ws
+    joining = ws
     let reason = '暂时连不上房间。请检查网络后重试，也可以先单人练习。'
     let fatal = false
-    timer = window.setTimeout(() => ws.close(), 8000)
+    const handshake = window.setTimeout(() => {
+      disconnected()
+      ws.close()
+    }, 8000)
     ws.addEventListener('open', () => {
-      if (stopped || socket !== ws) return ws.close()
-      send({ type: 'enter', ...profile, room: code, token })
+      if (stopped || joining !== ws) return ws.close()
+      ws.send(JSON.stringify({ type: 'enter', ...profile, room: code, token }))
     })
     ws.addEventListener('message', event => {
-      if (stopped || socket !== ws) return
+      if (stopped || (joining !== ws && socket !== ws)) return
       const packet: Packet = JSON.parse(event.data)
       if (packet.type === 'error') {
         reason = failure[packet.reason]
@@ -146,21 +152,45 @@ export function online(profile: Profile, code: string, hooks: Connection) {
         id = packet.id
         token = packet.token
         code = packet.room
-        last = idle
-        lag = 0
       } else if (packet.type === 'state') {
-        clearTimeout(timer)
-        attempts = 0
-        aliveAt = performance.now()
-        hooks.status('')
+        if (joining === ws) {
+          clearTimeout(handshake)
+          const old = socket
+          socket = ws
+          joining = undefined
+          old?.close()
+          last = idle
+          sent = lag = attempts = 0
+          hooks.status('')
+          // 在平台的单连接时限前错峰续接，拿到新快照后再放开旧连接。
+          retry = window.setTimeout(connect, 237000 + id * 2700)
+        }
+        clearTimeout(watchdog)
+        watchdog = window.setTimeout(() => {
+          if (ws !== socket) return
+          disconnected()
+          ws.close()
+        }, 7500)
         sync(packet.game, packet.host)
       }
     })
-    ws.addEventListener('close', event => {
-      clearTimeout(timer)
-      if (stopped || socket !== ws) return
-      socket = undefined
-      if (event.code === 4001) {
+    function disconnected(event?: CloseEvent) {
+      clearTimeout(handshake)
+      if (stopped || (socket !== ws && joining !== ws)) return
+      if (joining === ws) {
+        joining = undefined
+        if (socket) {
+          // 新请求暂时落在其他实例，原来的房间仍可继续玩。
+          retry = window.setTimeout(connect, 5300)
+          return
+        }
+      } else {
+        clearTimeout(watchdog)
+        socket = undefined
+        if (joining) return
+      }
+      clearTimeout(retry)
+      if (event?.code === 4001) {
         fatal = true
         reason = '这个座位已在另一个窗口接入。'
       }
@@ -171,7 +201,8 @@ export function online(profile: Profile, code: string, hooks: Connection) {
       }
       hooks.status(token ? '连接断开，正在回到小岛…' : '正在寻找房间…')
       retry = window.setTimeout(connect, Math.min(2400, 310 * 2 ** attempts++))
-    })
+    }
+    ws.addEventListener('close', disconnected)
   }
   connect()
   return close
