@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises'
 import { test, expect } from '@playwright/test'
 
 test('鼠标拖动信封，投错后再拖，重新打开页面不再发同一枚章', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/postman/')
   await page.locator('#depart').click()
   const drag = async (x: number) => {
     const box = (await page.locator('#dragMail').boundingBox())!
@@ -24,7 +24,7 @@ test('鼠标拖动信封，投错后再拖，重新打开页面不再发同一�
 test('正常飞行，操纵纸飞机通过第一道光环并把收藏带进手册', async ({ page }) => {
   test.setTimeout(60000)
   await page.emulateMedia({ reducedMotion: 'no-preference' })
-  await page.goto('/')
+  await page.goto('/postman/')
   await page.locator('#depart').click()
   await page.mouse.move(420, 515)
   await expect(page.locator('#flightCards .found')).toHaveCount(1, { timeout: 28000 })
@@ -40,7 +40,7 @@ test('正常飞行，操纵纸飞机通过第一道光环并把收藏带进手�
 test('无需飞行就能用键盘补拍、拆回信、保存带邮戳的明信片', async ({ page }) => {
   const errors: string[] = []
   page.on('pageerror', error => errors.push(error.message))
-  await page.goto('/')
+  await page.goto('/postman/')
   await page.locator('#book').click()
   await expect(page.locator('#save')).toBeHidden()
   await expect(page.locator('#shoot')).toBeHidden()
@@ -88,7 +88,7 @@ test.describe('窄屏手册与投递', () => {
       }
       await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
     }
-    await page.goto('/')
+    await page.goto('/postman/')
     await page.locator('#sound').tap()
     await page.locator('#depart').tap()
     const mail = (await page.locator('#dragMail').boundingBox())!

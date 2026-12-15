@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test'
 test('读取真实 GLB 并用键盘飞行、错投、改投', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' })
   const model = page.waitForResponse('**/models/island.glb')
-  await page.goto('/')
+  await page.goto('/postman/')
   expect((await (await model).body()).toString('ascii', 0, 4)).toBe('glTF')
   await expect(page.locator('#depart')).toBeVisible()
   await page.keyboard.press('Tab')
@@ -24,7 +24,7 @@ test('读取真实 GLB 并用键盘飞行、错投、改投', async ({ page }) =
 })
 
 test('屏幕拾取与键盘同时送达只盖一次章，重玩保留邮戳', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/postman/')
   await page.locator('#depart').click()
   await expect(page.locator('#choosing')).toBeVisible()
   await page.mouse.click(440, 433)
@@ -44,14 +44,14 @@ test('屏幕拾取与键盘同时送达只盖一次章，重玩保留邮戳', as
 
 test('模型加载失败后能原地重试', async ({ page }) => {
   await page.route('**/models/island.glb', route => route.abort(), { times: 1 })
-  await page.goto('/')
+  await page.goto('/postman/')
   await expect(page.locator('#status')).toContainText('重试')
   await page.locator('#retry').click()
   await expect(page.locator('#depart')).toBeVisible()
 })
 
 test('跳过飞行后的同一帧使用投递镜头拾取', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/postman/')
   await expect(page.locator('#depart')).toBeVisible()
   await page.evaluate(() => {
     document.getElementById('depart')!.click()
@@ -73,7 +73,7 @@ test('跳过飞行后的同一帧使用投递镜头拾取', async ({ page }) => 
 test.describe('窄屏触摸', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
   test('减少动态效果，点击岛上的两只邮箱', async ({ page }) => {
-    await page.goto('/')
+    await page.goto('/postman/')
     await page.locator('#depart').tap()
     await expect(page.locator('#flying')).toBeHidden()
     await expect(page.locator('#tide')).toBeInViewport({ ratio: 1 })

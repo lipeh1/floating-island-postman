@@ -1,0 +1,203 @@
+import {
+  Color, DirectionalLight, Fog, Group, HemisphereLight, MathUtils, OrthographicCamera, PCFShadowMap, Raycaster,
+  Scene, Vector2, Vector3, WebGLRenderer,
+} from 'three'
+import { animals, type Animal } from '../game/archipelago'
+import type { Player, World } from '../game/party'
+import { makeActor, partyAssets, shadow, type Copy } from './partyAssets'
+import { frontIsland, partyBoard } from './partyBoard'
+import { partySky } from './partySky'
+
+const marks = [
+  { x: -.355, z: 1.23, angle: -.101, scale: 1.47 },
+  { x: -2.47, z: .27, angle: .325, scale: 1.02 },
+  { x: 3.359, z: -.034, angle: -.436, scale: .856 },
+  { x: 1.831, z: .563, angle: -.267, scale: 1.069 },
+]
+
+function cast(copy: Copy) {
+  const root = frontIsland(copy)
+  const actors = animals.map((animal, i) => {
+    const actor = makeActor(copy, animal)
+    const holder = new Group()
+    const spot = shadow(1.84, 1.23, .52)
+    spot.position.y = .041
+    holder.add(spot, actor.root)
+    root.add(holder)
+    return { ...actor, holder, animal, index: i }
+  })
+  const ray = new Raycaster()
+  const pointer = new Vector2()
+  let chosen: Animal = animals[0]
+  let changed = -100
+  function pick(camera: OrthographicCamera, x: number, y: number) {
+    pointer.set(x * 2 / innerWidth - 1, 1 - y * 2 / innerHeight)
+    ray.setFromCamera(pointer, camera)
+    const hit = ray.intersectObjects(actors.map(a => a.root), true)[0]
+    if (!hit) return
+    return actors.find(a => a.holder.getObjectById(hit.object.id))?.animal
+  }
+  function update(selected: Animal, t: number, dt: number, reduced: boolean) {
+    if (chosen !== selected) {
+      const first = actors.find(p => p.animal === chosen)!
+      const next = actors.find(p => p.animal === selected)!
+      first.index = next.index
+      next.index = 0
+      chosen = selected
+      changed = t
+    }
+    for (const { animal, holder, index, pose } of actors) {
+      const mark = marks[index]!
+      const main = index === 0
+      const phase = (t + index * 2.3) % 7
+      const jump = !reduced && main && t - changed < .48 ? .32 * Math.sin((t - changed) / .48 * Math.PI) : 0
+      const s = mark.scale * (animal === 'bunny' ? .917 : 1)
+      const k = reduced || !holder.userData.placed ? 1 : 1 - Math.exp(-dt * 13)
+      holder.position.x = MathUtils.lerp(holder.position.x, mark.x, k)
+      holder.position.z = MathUtils.lerp(holder.position.z, mark.z, k)
+      holder.position.y = jump + .011
+      holder.scale.setScalar(MathUtils.lerp(holder.scale.x, s, k))
+      holder.rotation.y = mark.angle + (reduced ? 0 : Math.sin(t * 1.19 + index) * .115)
+      holder.userData.placed = true
+      pose(reduced ? .13 : t + index, 0, !reduced && (main ? phase < 2 : phase < .99), jump > .03, false)
+    }
+    root.rotation.y = reduced ? 0 : Math.sin(t * .29) * .056
+    root.position.y = reduced ? 0 : Math.sin(t * .8) * .068
+  }
+  return { root, update, pick }
+}
+
+interface View {
+  canvas: HTMLCanvasElement
+  day: HTMLCanvasElement
+  night: HTMLCanvasElement
+  labels: HTMLElement
+  lost: () => void
+}
+export async function createPartyScene({ canvas, day, night, labels, lost }: View) {
+  const copy = await partyAssets()
+  const scene = new Scene()
+  const fog = new Fog('#caf9ff', 31, 59)
+  scene.fog = fog
+  const camera = new OrthographicCamera(-1, 1, 1, -1, .1, 90)
+  const menu = cast(copy)
+  const stage = partyBoard(copy, labels)
+  const sky = partySky(copy, day, night)
+  const fill = new HemisphereLight(0xfffeff, 0xadc2ff, 1.95)
+  const sun = new DirectionalLight(0xffefc8, 2.61)
+  sun.position.set(-8, 14, 7)
+  sun.castShadow = true
+  sun.shadow.mapSize.set(1536, 1536)
+  sun.shadow.normalBias = .022
+  sun.shadow.bias = -.00034
+  sun.shadow.radius = 2.3
+  const rim = new DirectionalLight(0xffede1, 1.34)
+  rim.position.set(3, 5, -6)
+  scene.add(fill, sun, rim, menu.root, stage.root, sky.root)
+
+  const renderer = new WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'high-performance' })
+  renderer.shadowMap.enabled = true
+  renderer.shadowMap.type = PCFShadowMap
+  renderer.shadowMap.autoUpdate = false
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)')
+  let ratio = innerWidth / innerHeight
+  let lastHome = false, prev = 0, shadowTime = -1, dirty = true
+  let choice: Animal | undefined
+  let slide = 0
+  const nightHue = new Color('#426baf')
+  const dayHue = new Color('#caf9ff')
+  const target = new Vector3()
+  const options = new AbortController()
+
+  function size() {
+    ratio = innerWidth / innerHeight
+    dirty = true
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 2, Math.sqrt(2300000 / (innerWidth * innerHeight))))
+    renderer.setSize(innerWidth, innerHeight, false)
+  }
+  function frameCamera(home: boolean, player: Player | undefined, dt: number) {
+    const tall = ratio <= 1.08
+    // 竖屏上方显示房间与进度，下方留给摇杆和事件提示。
+    const topPad = innerHeight <= 625 ? 120 : 153
+    const bottomPad = innerHeight <= 625 ? 195 : innerHeight <= 754 ? 220 : 245
+    const usable = Math.max(innerHeight * .47, innerHeight - topPad - bottomPad)
+    const boardHeight = tall ? Math.max(16.45 * innerHeight / usable, 15.15 / ratio)
+      : Math.max(innerHeight < 630 ? 22.95 : 20.45, 20.9 / ratio)
+    const height = home
+      ? tall ? Math.max(18.42, 10.55 / ratio) : Math.max(10.33, 16.54 / ratio)
+      : boardHeight
+    const width = height * ratio
+    const angle = home ? .302 : .935
+    if (home) {
+      target.set(tall ? 0 : -width * .181, tall ? 1.04 - height * .039 : .924, 0)
+    } else if (player) {
+      const destination = MathUtils.clamp(player.x * .67, Math.min(0, width * .5 - 10.32),
+        Math.max(0, (player.x > 8 ? 17.1 : 10.32) - width * .45))
+      slide = MathUtils.lerp(slide, destination, reduced.matches || lastHome ? 1 : 1 - Math.exp(-dt * 8))
+      const rise = tall ? (bottomPad - topPad) * height / (2 * innerHeight * Math.sin(angle)) : 0
+      target.set(slide, .09, rise)
+    }
+    Object.assign(camera, { left: -width / 2, right: width / 2, top: height / 2, bottom: -height / 2 })
+    camera.position.copy(target)
+    camera.position.y += Math.sin(angle) * 24
+    camera.position.z += Math.cos(angle) * 24
+    camera.lookAt(target)
+    camera.updateProjectionMatrix()
+    camera.updateMatrixWorld()
+    if (dirty || lastHome !== home) {
+      const s = home ? 6.1 : 11.2
+      Object.assign(sun.shadow.camera, { left: -s, right: s, bottom: -s, top: s })
+      sun.shadow.camera.updateProjectionMatrix()
+    }
+  }
+  function draw(now: number, selected: Animal, game?: World, player?: Player) {
+    const home = !game || !player
+    if (!dirty && selected === choice && home === lastHome) {
+      if (home && reduced.matches) return
+      if (now - prev < (home ? 32 : 15)) return
+    }
+    choice = selected
+    const dt = Math.min(.125, (now - prev) / 1000)
+    const t = reduced.matches ? 0 : now / 1000
+    prev = now
+    frameCamera(home, player, dt)
+    menu.root.visible = home
+    stage.root.visible = !home
+    let dark = 0
+    if (home) {
+      if (!lastHome) stage.clear()
+      menu.update(selected, t, dt, reduced.matches)
+    } else {
+      dark = stage.update(game, player, camera, t, dt)
+    }
+    fill.intensity = 1.87 - dark * 1.18
+    sun.intensity = 2.66 - dark * 2.27
+    rim.intensity = 1.29 + .5 * dark
+    fill.color.setRGB(1 - dark * .59, 1 - dark * .22, 1)
+    sun.color.setRGB(1 - dark * .576, .88 - dark * .431, .645 + dark * .355)
+    fog.color.copy(dayHue).lerp(nightHue, dark)
+    sky.update(t, camera, home, dark)
+    if (dirty || home !== lastHome || now - shadowTime > (home ? 84 : 48)) {
+      renderer.shadowMap.needsUpdate = true
+      shadowTime = now
+    }
+    renderer.render(scene, camera)
+    lastHome = home
+    dirty = false
+  }
+
+  size()
+  const { signal } = options
+  window.addEventListener('resize', () => { size(); sky.layout() }, { signal })
+  reduced.addEventListener('change', () => { dirty = true }, { signal })
+  canvas.addEventListener('webglcontextlost', e => {
+    e.preventDefault()
+    options.abort()
+    lost()
+  }, { signal })
+
+  return {
+    draw,
+    pick: (x: number, y: number) => menu.pick(camera, x, y),
+  }
+}

@@ -3,151 +3,160 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
-    <meta name="theme-color" content="#142955" />
-    <meta name="description" content="驾着纸飞机穿过暮色中的云海，把一封信送到星落岛的灯塔。" />
-    <link rel="icon" href="/envelope.svg" />
-    <title>浮岛邮差 · 给灯塔送信</title>
+    <meta name="theme-color" content="#69cbf9" />
+    <meta name="description" content="加入浮岛生存派对！变身小动物，和朋友一起躲龙卷风、骑云鲸、运星星，守住云海上最后的灯塔。" />
+    <link rel="icon" href="/party/icon.svg" />
+    <link rel="preload" href="/models/party.glb" as="fetch" crossorigin />
+    <title>浮岛生存派对 · 一起守护灯塔</title>
   </head>
-  <body>
-    <canvas id="sky" aria-hidden="true"></canvas>
-    <canvas id="trails" aria-hidden="true"></canvas>
-    <svg class="route" viewBox="0 0 300 176" fill="none" aria-hidden="true">
-      <path d="M2 174C28 77 204 134 168 69C137 14 89 128 201 78Q221 69 298 3" stroke="#fff6d3" stroke-width="2" stroke-dasharray="6 8" stroke-linecap="round"/>
-    </svg>
-    <canvas id="world" aria-hidden="true"></canvas>
+  <body data-view="loading">
+    <canvas id="day" aria-hidden="true"></canvas>
+    <canvas id="night" aria-hidden="true"></canvas>
+    <canvas id="stage" aria-hidden="true"></canvas>
+    <div id="labels" aria-hidden="true"></div>
     <main>
-      <section id="loading" class="notice">
-        <img src="/envelope.svg" alt="" width="96" />
-        <p id="status" role="status">正在装好邮袋…</p>
-        <button id="retry" class="primary" hidden>重新加载</button>
+      <section id="loading">
+        <img src="/party/icon.svg" alt="" width="72" height="72" />
+        <p role="status" id="loadText">浮岛正在靠岸…</p>
+        <button id="reload" class="gold" hidden>重新加载</button>
+        <a id="storyFallback" href="/postman/" hidden>去送一封信</a>
       </section>
-      <section id="reading" class="side" aria-label="云端邮局" hidden>
-        <div class="brand">
-          <div class="insignia"><img src="/envelope.svg" width="98" alt="" /></div>
-          <h1 aria-label="浮岛邮差"><span>浮</span><span>岛</span><span>邮</span><span>差</span></h1>
-          <div class="subtitle" lang="en">Floating Island Postman</div>
+      <section id="home" aria-label="派对大厅" hidden>
+        <div class="welcome">
+          <h1><img src="/party/title.svg" alt="浮岛生存派对" width="568" height="336" /></h1>
+          <p class="promise"><svg aria-hidden="true" class="icon icon-crew"><use href="/party/ui.svg#crew"/></svg>2–8 人 <i></i> 3 分钟 <i></i> 合作生存</p>
         </div>
-        <div class="packet">
-        <article class="airmail">
-          <img class="postage" src="/postage.svg" alt="云端邮局航空邮票" />
-          <header>
-            <div class="overline">
-              <svg viewBox="0 0 20 23" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M18 9c0 5-8 12-8 12S2 14 2 9a8 8 0 1 1 16 0Z"/><circle cx="10" cy="9" r="2.7"/></svg>
-              云端邮局 · 收件地址
-            </div>
-            <h2 data-field="address"></h2>
-          </header>
-          <div class="letter">
-            <p><b data-field="recipient"></b>，见信好！</p>
-            <p data-field="body"></p>
-            <p class="sign">—— <span data-field="sender"></span></p>
-          </div>
-        </article>
-        </div>
-        <button id="depart" class="primary">
-          <svg viewBox="0 0 30 28" fill="currentColor" aria-hidden="true"><path d="M1 12 29 1 19 27l-6-9 11-13L9 16Zm8 6 2 1 2 3-4 3Z"/></svg>
-          启程送信
-        </button>
-        <button id="book" class="journal-link">
-          <svg viewBox="0 0 30 28" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" aria-hidden="true"><path d="M15 6Q10 1 2 4v20q7-3 13 1 6-4 13-1V4q-7-3-13 2v19M6 10q3-1 6 1M6 15q3-1 6 1m7-10v9l3-2 2 2V5"/></svg>
-          邮差手册
-        </button>
-      </section>
-      <section id="flying" hidden>
-        <div id="flightCards" aria-label="沿途明信片"></div>
-        <div id="pickup" role="status"></div>
-        <div class="bottom">
-        <h2>穿过光环，收集明信片</h2>
-        <p>滑动屏幕、移动鼠标或按 ← → 转向</p>
-        <button id="skip" class="quiet">直接抵达 <span aria-hidden="true">»</span></button>
-        </div>
-      </section>
-      <section id="choosing" hidden>
-        <div class="reminder">
-          <img src="/envelope.svg" alt="" width="68" />
-          <div><h2><span data-field="address"></span> · <span data-field="recipient"></span></h2>
-          <p id="clue"></p></div>
-        </div>
-        <div class="bottom">
-          <div id="dragMail" aria-hidden="true"><img alt="" draggable="false" src="/envelope.svg"/></div>
-          <p id="hint" role="status"></p>
-          <div class="choices">
-            <button id="tide" class="box" aria-keyshortcuts="1">
-              <svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="16"/><path d="M6 14q3-4 10 0t10 0M6 20q3-4 10 0t10 0" stroke="#fff7df" stroke-width="2.2" fill="none"/></svg>
-              <span></span><kbd>1</kbd>
-            </button>
-            <button id="star" class="box" aria-keyshortcuts="2">
-              <svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="16"/><path d="m16 5 3.4 7 7.6 1-5.5 5.4 1.3 7.5-6.8-3.6-6.8 3.6 1.3-7.5L5 13l7.6-1z" fill="#fff7df"/></svg>
-              <span></span><kbd>2</kbd>
-            </button>
-          </div>
-        </div>
-      </section>
-      <section id="delivered" class="side" hidden>
-        <div class="receipt" role="status">
-          <div class="subtitle">投递回执</div>
-          <h2 tabindex="-1">信已送达</h2>
-          <p id="reply"></p>
-          <img id="stamp" width="182" height="182" alt="" />
-          <p id="reward"></p>
-        </div>
-        <button class="primary" id="openBook">
-          <svg viewBox="0 0 32 28" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h6l3-4h8l3 4h6v18H3z"/><circle cx="16" cy="15" r="6"/></svg>
-          环岛取景
-        </button>
-        <button class="quiet" id="again">再飞一次 <span aria-hidden="true">↻</span></button>
-      </section>
-      <section id="album" hidden aria-labelledby="albumTitle">
-        <button id="closeBook" class="quiet">‹ 返回</button>
-        <article class="notebook">
-          <header>
-            <div class="subtitle">星落岛 · 纪念明信片</div>
-            <h2 id="albumTitle">邮差手册</h2>
-            <button id="bonus" hidden><img src="/envelope.svg" alt="" />拆回信</button>
-            <span id="total"></span>
-          </header>
-          <div id="pages" aria-label="选择风景"></div>
-          <div id="record"><img id="bookStamp" alt="" /><span></span></div>
-        </article>
-        <div class="finder" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
-        <div class="photo-tools">
-          <h2 id="place"></h2>
-          <p id="note" role="status"></p>
-          <div id="dial" hidden>
-            <div class="scale" aria-hidden="true"><i></i></div>
-            <button id="left" class="quiet" aria-label="向左取景" aria-keyshortcuts="ArrowLeft">‹</button>
-            <button id="shoot" class="primary" aria-keyshortcuts="Space">
-              <svg viewBox="0 0 32 28" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h6l3-4h8l3 4h6v18H3z"/><circle cx="16" cy="15" r="6"/></svg>按下快门
-            </button>
-            <button id="right" class="quiet" aria-label="向右取景" aria-keyshortcuts="ArrowRight">›</button>
-          </div>
-          <button id="save" class="primary" hidden>
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2v13m-5-5 5 5 5-5M3 16v5h18v-5"/></svg>
-            保存明信片
+        <nav class="modes" aria-label="开始游戏">
+          <button class="gold" id="create"><svg aria-hidden="true" class="icon icon-add"><use href="/party/ui.svg#add"/></svg><span id="createText">创建房间</span><svg aria-hidden="true" class="icon icon-next"><use href="/party/ui.svg#next"/></svg></button>
+          <button id="join"><svg aria-hidden="true" class="icon icon-door"><use href="/party/ui.svg#door"/></svg>加入房间</button>
+          <button id="practice"><svg aria-hidden="true" class="icon icon-solo"><use href="/party/ui.svg#solo"/></svg>单人练习</button>
+        </nav>
+        <div id="picker" role="group" aria-label="选择角色">
+          <button id="previous" class="circle" aria-label="上一个角色"><svg aria-hidden="true" class="icon icon-next"><use href="/party/ui.svg#next"/></svg></button>
+          <button id="edit" aria-label="修改昵称">
+            <span id="myName"></span><svg aria-hidden="true" class="icon icon-edit"><use href="/party/ui.svg#edit"/></svg>
           </button>
+          <button id="next" class="circle" aria-label="下一个角色"><svg aria-hidden="true" class="icon icon-next"><use href="/party/ui.svg#next"/></svg></button>
+          <div id="animal" role="status"></div>
+        </div>
+        <a id="story" class="chip" href="/postman/"><img src="/envelope.svg" alt="" width="35" height="27" />浮岛邮差<svg aria-hidden="true" class="icon icon-next"><use href="/party/ui.svg#next"/></svg></a>
+      </section>
+
+      <section id="match" aria-label="浮岛" hidden>
+        <div id="lobby" hidden>
+          <div class="room-sign chip"><svg aria-hidden="true" class="icon icon-crew"><use href="/party/ui.svg#crew"/></svg><b id="crewCount"></b><span>等待伙伴上岛</span></div>
+          <div id="launch">
+            <p>一起运星点亮灯塔，撑过 6 场意外</p>
+            <button id="start" class="gold"><svg aria-hidden="true" class="icon icon-start"><use href="/party/ui.svg#start"/></svg>开始派对</button>
+            <strong id="guest">等待房主开始</strong>
+          </div>
+        </div>
+        <div id="hud" hidden>
+          <div class="mission">
+            <div class="meter chip"><svg aria-hidden="true" class="icon icon-star"><use href="/party/ui.svg#star"/></svg><strong id="score"></strong><span class="divider"></span><svg aria-hidden="true" class="icon icon-clock"><use href="/party/ui.svg#clock"/></svg><strong id="timer"></strong></div>
+            <p id="objective"></p>
+          </div>
+          <div class="vitals">
+            <div id="hearts" role="img"><svg aria-hidden="true" class="icon icon-heart"><use href="/party/ui.svg#heart"/></svg><svg aria-hidden="true" class="icon icon-heart"><use href="/party/ui.svg#heart"/></svg><svg aria-hidden="true" class="icon icon-heart"><use href="/party/ui.svg#heart"/></svg></div>
+            <div id="condition"></div>
+          </div>
+          <div id="event" role="status">
+            <span id="wave"></span><strong id="hazard"></strong>
+            <p id="avoid"></p>
+          </div>
+          <div id="countdown" role="status" hidden></div>
+        </div>
+        <div id="inputArea">
+          <div id="pad" aria-label="移动摇杆"><div id="knob"></div></div>
+          <div id="keys" aria-label="移动">
+            <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span>
+            <b>移动</b>
+          </div>
+          <div class="actions">
+            <button class="tool" id="emote" aria-label="表情" aria-expanded="false" aria-keyshortcuts="Q"><svg aria-hidden="true" class="icon icon-emote"><use href="/party/ui.svg#emote"/></svg><span>表情</span><kbd>Q</kbd></button>
+            <button class="tool" id="dash" aria-label="冲刺" aria-keyshortcuts="Shift"><svg aria-hidden="true" class="icon icon-dash"><use href="/party/ui.svg#dash"/></svg><span id="dashText">冲刺</span><kbd>Shift</kbd></button>
+            <button class="tool" id="use" aria-keyshortcuts="E"><svg aria-hidden="true" class="icon icon-use"><use href="/party/ui.svg#use"/></svg><span id="useText">互动</span><kbd>E</kbd></button>
+            <button class="tool" id="jump" aria-label="跳跃" aria-keyshortcuts="Space"><svg aria-hidden="true" class="icon icon-jump"><use href="/party/ui.svg#jump"/></svg><span>跳跃</span><kbd>空格</kbd></button>
+          </div>
+          <div id="faces" role="group" aria-label="发送表情" hidden></div>
         </div>
       </section>
-      <dialog id="afterword" aria-labelledby="afterTitle">
-        <article class="airmail">
-          <img class="postage" src="/postage.svg" alt="" />
-          <div class="overline">星落岛 · 远方回信</div>
-          <h2 id="afterTitle">致云端邮差</h2>
-          <div class="letter">
-            <p id="epilogue"></p>
-            <p class="sign">—— <span data-field="sender"></span></p>
-          </div>
-        </article>
-        <button id="fold" class="primary" autofocus>收好回信</button>
+
+      <button id="invite" class="chip" title="复制邀请链接" hidden><span>房间</span><b id="code"></b><svg aria-hidden="true" class="icon icon-copy"><use href="/party/ui.svg#copy"/></svg></button>
+      <div id="tools" hidden>
+        <button id="help" class="circle" aria-label="玩法说明" title="玩法说明"><svg aria-hidden="true" class="icon icon-help"><use href="/party/ui.svg#help"/></svg></button>
+        <button id="sound" class="circle" aria-label="音效" aria-pressed="true"><svg aria-hidden="true" class="icon icon-sound"><use href="/party/ui.svg#sound"/></svg><svg aria-hidden="true" class="icon icon-mute"><use href="/party/ui.svg#mute"/></svg></button>
+        <button id="exit" class="circle" aria-label="离开派对" title="离开派对" hidden><svg aria-hidden="true" class="icon icon-exit"><use href="/party/ui.svg#exit"/></svg></button>
+      </div>
+      <div id="toast" role="status" hidden></div>
+      <div id="network" role="status" hidden></div>
+      <div id="connecting" hidden>
+        <p id="progress" role="status">正在准备房间…</p>
+        <button id="cancel">取消</button>
+        <button id="reconnect" class="gold" hidden>重试</button>
+      </div>
+
+      <dialog id="profile" aria-labelledby="nameTitle">
+        <button type="button" class="circle dismiss" aria-label="关闭"><svg aria-hidden="true" class="icon icon-close"><use href="/party/ui.svg#close"/></svg></button>
+        <h2 id="nameTitle">你的岛上昵称</h2>
+        <form id="profileForm">
+          <input id="nickname" maxlength="16" aria-label="昵称" placeholder="请输入昵称" autocomplete="off" />
+          <p>最多 8 个字，可使用中英文、数字、横线和下划线。</p>
+          <button class="gold">就叫这个</button>
+        </form>
       </dialog>
-      <button id="sound" aria-label="音效" aria-pressed="true" title="音效" hidden>
-        <svg viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M3 10h4l6-5v16l-6-5H3z" fill="currentColor"/>
-          <path class="on" d="M17 9q4 4 0 8m3-11q7 7 0 14"/>
-          <path class="off" d="m17 10 6 6m0-6-6 6"/>
-        </svg>
-      </button>
+      <dialog id="entry" aria-labelledby="joinTitle">
+        <button type="button" class="circle dismiss" aria-label="关闭"><svg aria-hidden="true" class="icon icon-close"><use href="/party/ui.svg#close"/></svg></button>
+        <h2 id="joinTitle">加入朋友的房间</h2>
+        <form id="joinForm">
+          <label for="room">输入 6 位房间码或粘贴邀请链接</label>
+          <input id="room" placeholder="房间码" autocomplete="off" autocapitalize="characters" spellcheck="false" required />
+          <p id="invalid" role="alert" hidden></p>
+          <button class="gold"><svg aria-hidden="true" class="icon icon-door"><use href="/party/ui.svg#door"/></svg>登上浮岛</button>
+          <button type="button" id="newRoom" class="text-button">自己创建房间</button>
+        </form>
+      </dialog>
+      <dialog id="share" aria-labelledby="inviteTitle">
+        <button type="button" class="circle dismiss" aria-label="关闭"><svg aria-hidden="true" class="icon icon-close"><use href="/party/ui.svg#close"/></svg></button>
+        <h2 id="inviteTitle">邀请朋友上岛</h2>
+        <p>把下面的链接分享给朋友，也可以直接告诉他们房间码。</p>
+        <input id="shareText" aria-label="邀请链接" readonly />
+        <button id="selectLink">选中链接</button>
+      </dialog>
+      <dialog id="manual" aria-labelledby="helpTitle">
+        <button type="button" class="circle dismiss" aria-label="关闭"><svg aria-hidden="true" class="icon icon-close"><use href="/party/ui.svg#close"/></svg></button>
+        <h2 id="helpTitle">一起守住灯塔</h2>
+        <p>在岛上碰到星星就能带走，走进北边灯塔的金圈自动交付。<b>3 分钟结束时集齐目标星数，且队伍有人站着</b>，就能等到救援。</p>
+        <p>每 30 秒会有新事件。跌出岛外或被水淹太久会掉一颗心。靠近倒地伙伴，用互动键救起。全队倒下就会失败。</p>
+        <ul>
+          <li><svg aria-hidden="true" class="icon icon-pin"><use href="/party/ui.svg#pin"/></svg>方向键或 WASD 移动，触屏拖左侧摇杆</li>
+          <li><svg aria-hidden="true" class="icon icon-jump"><use href="/party/ui.svg#jump"/></svg>空格跳跃，Shift 冲刺可以撞开伙伴</li>
+          <li><svg aria-hidden="true" class="icon icon-use"><use href="/party/ui.svg#use"/></svg>E 搬放木箱、抓住绳桩、救队友</li>
+          <li><svg aria-hidden="true" class="icon icon-emote"><use href="/party/ui.svg#emote"/></svg>按 Q 或点笑脸发出表情</li>
+        </ul>
+        <p id="manualNote">点击房间码邀请朋友。单人练习自带一名电脑伙伴，它会留给你至少三颗星。</p>
+        <button class="gold dismiss">知道了</button>
+      </dialog>
+      <dialog id="confirmExit" aria-labelledby="exitTitle">
+        <h2 id="exitTitle">要离开小岛吗？</h2>
+        <p id="exitNote"></p>
+        <div class="row">
+          <button id="quit">离开派对</button>
+          <button class="gold dismiss" autofocus>继续玩</button>
+        </div>
+      </dialog>
+      <dialog id="result" aria-labelledby="resultTitle">
+        <img src="/party/icon.svg" width="65" height="65" alt="" />
+        <h2 id="resultTitle"></h2>
+        <p id="summary"></p>
+        <ol id="achievements"></ol>
+        <div class="row">
+          <button id="return">回到首页</button>
+          <button class="gold" id="again">再来一局</button>
+        </div>
+        <p id="waiting" hidden>等房主开启下一局</p>
+      </dialog>
     </main>
-    <div id="inFlight" hidden aria-hidden="true"><img src="/envelope.svg" alt=""/></div>
-    <script type="module" src="/src/main.ts"></script>
+    <script type="module" src="/src/party/main.ts"></script>
   </body>
 </html>

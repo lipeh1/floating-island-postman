@@ -1,0 +1,145 @@
+import { test, expect, type Page } from '@playwright/test'
+import type { World } from '../src/game/party'
+import type { Packet } from '../src/game/partyProtocol'
+
+function observe(page: Page) {
+  let game: World | undefined
+  let high = 0
+  page.on('websocket', socket => {
+    if (!socket.url().includes('/api/party')) return
+    socket.on('framereceived', message => {
+      const packet: Packet = JSON.parse(message.payload.toString())
+      if (packet.type !== 'state') return
+      game = packet.game
+      high = Math.max(high, game.players[0]?.y ?? 0)
+    })
+  })
+  return { state: () => game, high: () => high }
+}
+
+test('加载派对 GLB，键盘选角、改昵称、练习、退出并往返送信故事', async ({ page }) => {
+  const bytes = page.waitForResponse('**/models/party.glb')
+  await page.goto('/')
+  await expect(page.locator('#create')).toBeVisible()
+  expect((await (await bytes).body()).toString('ascii', 0, 4)).toBe('glTF')
+  await page.keyboard.press('ArrowRight')
+  await expect(page.locator('#animal')).toHaveText('花耳兔')
+  await page.locator('#edit').click()
+  await page.locator('#nickname').fill('小风<车>')
+  await page.keyboard.press('Enter')
+  await expect(page.locator('#myName')).toHaveText('小风车')
+  await page.locator('#practice').click()
+  await expect(page.locator('#timer')).toHaveText(/^[23]/)
+  await expect(page.locator('.nametag.self span')).toHaveText('小风车')
+  await expect(page.locator('.nametag:not(.self) span')).toContainText('电脑')
+  await page.locator('#help').click()
+  await expect(page.locator('#manualNote')).toContainText('练习已暂停')
+  const clock = await page.locator('#timer').textContent()
+  await page.waitForTimeout(1150)
+  await expect(page.locator('#timer')).toHaveText(clock!)
+  await page.keyboard.press('Escape')
+  await page.locator('#exit').click()
+  await page.locator('#quit').click()
+  await page.locator('#story').click()
+  await expect(page).toHaveURL(/\/postman\/?$/)
+  await expect(page.locator('#depart')).toBeVisible()
+  await page.locator('#backParty').click()
+  await expect(page.locator('#create')).toBeVisible()
+  await expect(page.locator('#myName')).toHaveText('小风车')
+  await page.goto('/?letter=first-light')
+  await expect(page).toHaveURL(/\/postman\/?\?letter=first-light/)
+  await expect(page.locator('#depart')).toBeVisible()
+})
+
+test('加载失败可重试，异常房间码停在可修正的输入框', async ({ page }) => {
+  await page.route('**/models/party.glb', route => route.abort())
+  await page.goto('/')
+  await expect(page.locator('#loadText')).toContainText('没有载入')
+  await page.unroute('**/models/party.glb')
+  await page.locator('#reload').click()
+  await page.locator('#join').click()
+  await page.locator('#room').fill('NO!')
+  await page.keyboard.press('Enter')
+  await expect(page.locator('#invalid')).toBeVisible()
+  await expect(page.locator('#room')).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(page.locator('#create')).toBeVisible()
+})
+
+test('独立浏览器加入邀请，同步移动、跳跃、表情和开局，房主离开后继续玩', async ({ page, browser }) => {
+  test.setTimeout(65000)
+  const b = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, reducedMotion: 'reduce' })
+  const remote = observe(b)
+  try {
+    await page.goto('/')
+    await page.locator('#create').click()
+    await expect(page.locator('#start')).toBeVisible()
+    const code = await page.locator('#code').innerText()
+    expect(code).toMatch(/^[A-HJ-NP-Z2-9]{6}$/)
+    await b.goto(page.url())
+    await b.locator('#next').tap()
+    await expect(b.locator('#create')).toContainText(code)
+    await b.locator('#create').tap()
+    await expect(b.locator('#guest')).toBeVisible()
+    await expect(page.locator('#crewCount')).toHaveText('2 / 8')
+    await expect(b.locator('#start')).toBeHidden()
+    await b.locator('#emote').tap()
+    await b.getByRole('button', { name: /爱心/ }).tap()
+    await expect(page.locator('.nametag:not(.self) .reaction')).toBeVisible()
+    await page.keyboard.down('KeyW')
+    await expect.poll(() => remote.state()?.players[0]?.z).toBeLessThan(.85)
+    await page.keyboard.up('KeyW')
+    await page.keyboard.press('Space')
+    await expect.poll(remote.high).toBeGreaterThan(.6)
+    await page.locator('#start').click()
+    await expect(b.locator('#timer')).toBeVisible()
+    await expect(b.locator('#countdown')).toBeHidden()
+    await expect(page.locator('#hazard')).toBeVisible()
+    await expect(b.locator('#hazard')).toContainText((await page.locator('#hazard').innerText()).split(' · ')[0]!)
+    await page.locator('#exit').click()
+    await page.locator('#quit').click()
+    await expect.poll(() => remote.state()?.players.length).toBe(1)
+    await expect(b.locator('#timer')).toBeVisible()
+    await b.locator('#exit').tap()
+    await b.locator('#quit').tap()
+  } finally {
+    await b.close()
+  }
+})
+
+test('输入房间码加入，屏幕摇杆与跳跃支持同时操作，移交房主', async ({ page, browser }) => {
+  test.setTimeout(65000)
+  const a = await browser.newPage({ viewport: { width: 320, height: 568 }, isMobile: true, hasTouch: true, reducedMotion: 'reduce' })
+  const remote = observe(page)
+  try {
+    await page.goto('/')
+    await a.goto(page.url())
+    await a.locator('#create').tap()
+    await expect(a.locator('#start')).toBeVisible()
+    const code = await a.locator('#code').innerText()
+    await page.locator('#join').click()
+    await page.locator('#room').fill(code.toLowerCase())
+    await page.keyboard.press('Enter')
+    await expect(page.locator('#guest')).toBeVisible()
+    const pad = await a.locator('#pad').boundingBox()
+    const jump = await a.locator('#jump').boundingBox()
+    const stick = { x: pad!.x + pad!.width * .82, y: pad!.y + pad!.height / 2, id: 1 }
+    const finger = { x: jump!.x + jump!.width / 2, y: jump!.y + jump!.height / 2, id: 2 }
+    const cdp = await a.context().newCDPSession(a)
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [stick] })
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [stick, finger] })
+    await expect.poll(() => remote.state()?.players[0]?.x).toBeGreaterThan(.25)
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+    await expect.poll(remote.high).toBeGreaterThan(.5)
+    await a.setViewportSize({ width: 844, height: 390 })
+    for (const id of ['pad', 'jump', 'start', 'invite', 'exit']) await expect(a.locator('#' + id)).toBeInViewport({ ratio: .99 })
+    await a.locator('#exit').tap()
+    await a.locator('#quit').tap()
+    await expect(page.locator('#start')).toBeVisible()
+    await expect(page.locator('#crewCount')).toHaveText('1 / 8')
+    await page.locator('#exit').click()
+    await page.locator('#quit').click()
+  } finally {
+    await a.close()
+  }
+})

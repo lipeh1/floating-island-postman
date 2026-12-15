@@ -13,6 +13,7 @@ export default defineConfig({
   }],
   build: {
     rolldownOptions: {
+      input: { party: 'index.html', postman: 'postman/index.html' },
       output: {
         codeSplitting: {
           groups: [
