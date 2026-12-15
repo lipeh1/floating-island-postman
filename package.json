@@ -14,6 +14,7 @@
     "build": "vite build",
     "build:host": "vite build --base /party/ --outDir .local/host/dist && tsc -p tsconfig.host.json && node server/package.mjs",
     "test:host": "node --test tests/host.mjs",
+    "check:live": "node --experimental-strip-types server/deploy/status.ts",
     "start:host": "node .local/host/server/start.js",
     "preview": "vite preview"
   },

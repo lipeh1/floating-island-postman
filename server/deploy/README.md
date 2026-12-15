@@ -39,6 +39,8 @@ python3 -IB sync.py check
 
 ## 运行与验证
 
+在本机的 Git 仓库里运行 [`npm run check:live`](../../README.md#核对线上版本) 可以从外部核对 GitHub 和两个生产入口。CI 用模拟响应测试这条命令，不依赖生产站点在线。
+
 `check` 只核对当前部署和最新 CI 记录，`stage` 仅准备通过检查的新版本，`sync` 完成准备与切换。在普通部署用户的 `crontab -e` 中追加下面一行，保留已有任务。每三分钟检查一次。脚本使用文件锁防止重复构建。
 
 ```cron

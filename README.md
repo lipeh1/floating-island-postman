@@ -194,13 +194,23 @@ handle @island_party {
 
 两个站点各自完成构建，短时间内可能显示不同版本。对照 [Vercel 版本号](https://floating-island-postman.vercel.app/version.txt)、[腾讯云版本号](https://43.142.185.77/party/version.txt) 和 [主分支检查结果](https://github.com/lipeh1/floating-island-postman/actions/workflows/checks.yml) 即可确认进度。如果浏览器检查失败，腾讯云会保留旧版，Vercel 可能已经更新。改联机协议时要兼容上一版客户端。
 
+### 核对线上版本
+
+在仓库根目录执行下面的命令。它只读取 GitHub 的 `main` 提交号、两个正式站点的版本号和腾讯云健康状态，无需登录，不会开房或触发部署。
+
+```sh
+npm run check:live
+```
+
+三个提交号一致且健康状态为 `ok` 时返回 0。请求失败或版本不同时返回 1，并列出各项结果。Vercel 落后时，先在项目的 Deployments 中找对应提交。腾讯云落后时，先看主分支检查、在线房间和[服务器更新日志](server/deploy/README.md#运行与验证)。若从本地无法访问某个入口，可换网络复核。此命令不验证完整对局。
+
 ### 联机服务
 
 两个正式页面都直接连接 `wss://43.142.185.77/party/api/party`。房间只在腾讯云的游戏进程中保存，无需账号或数据库。主动退出会释放座位，异常断线会自动重连。服务器重启会清空内存中的房间。联机服务暂时不可用时仍可单人练习和送信。
 
 在自己的 Vercel 账号中，导入仓库并选择根目录、[Vite 预设](https://vercel.com/docs/frameworks/frontend/vite) 和 `main` 生产分支。[vercel.json](vercel.json) 已声明构建命令和输出目录。[Git 集成](https://vercel.com/docs/git/vercel-for-github) 负责预览与生产发布。独立预览用 `api/party.ts` 与 [支持 WebSocket 的 Vercel Functions](https://vercel.com/docs/functions/websockets)，房间受函数实例生命周期限制。
 
-若要让自己的两个站点共用房间，修改 [partySites.ts](src/game/partySites.ts) 里的正式前端来源和带路径的游戏地址。服务只在指定的主机与路径上接受这个额外的 HTTPS 来源。其他副本默认连接本站，复制代码不会让测试玩家加入正式房间。
+若要让自己的两个站点共用房间，修改 [partySites.ts](src/game/partySites.ts) 里的正式前端来源和带路径的游戏地址。服务只在指定的主机与路径上接受这个额外的 HTTPS 来源。其他副本默认连接本站，复制代码不会让测试玩家加入正式房间。自建站使用 `check:live` 时，还要将 [status.ts](server/deploy/status.ts) 的主分支 API 地址改为自己的公开仓库。
 
 ### 腾讯云自动更新
 
