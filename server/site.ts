@@ -48,6 +48,13 @@ export function createSite(root: string, base = '/party/') {
     const path = raw.split('?')[0]!
     res.setHeader('X-Content-Type-Options', 'nosniff')
     res.setHeader('Referrer-Policy', 'no-referrer')
+    // 只接受容器内部的回环请求。此地址不在网关转发的 /party/ 下。
+    if (path === '/_island-party/reserve' && req.method === 'POST' &&
+      req.socket.remoteAddress === '127.0.0.1' && req.headers.origin === undefined &&
+      req.headers.host === '127.0.0.1:' + req.socket.localPort) {
+      res.writeHead(reserveRestart() ? 204 : 409, { 'Cache-Control': 'no-store' }).end()
+      return
+    }
     if (req.method !== 'GET' && req.method !== 'HEAD') {
       res.writeHead(405, { Allow: 'GET, HEAD' }).end()
       return
@@ -90,6 +97,6 @@ export function createSite(root: string, base = '/party/') {
   server.on('upgrade', (req, socket) => {
     if (req.url?.split('?')[0] !== endpoint) socket.destroy()
   })
-  attachParty(server, endpoint)
+  const reserveRestart = attachParty(server, endpoint)
   return server
 }

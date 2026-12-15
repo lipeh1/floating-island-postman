@@ -1,6 +1,10 @@
 {
   "framework": "vite",
+  "buildCommand": "npm run typecheck && npm test && npm run build",
   "outputDirectory": "dist",
+  "headers": [
+    { "source": "/version.txt", "headers": [{ "key": "Cache-Control", "value": "no-store" }] }
+  ],
   "functions": {
     "api/party.ts": { "maxDuration": 300 }
   }

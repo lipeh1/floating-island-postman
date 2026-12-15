@@ -90,6 +90,7 @@ export function attachParty(server: UpgradeServer, path = '/api/party') {
   const wss = new WebSocketServer({ noServer: true, maxPayload: 1024, perMessageDeflate: false })
   const rooms = new Map<string, Room>()
   let interval: NodeJS.Timeout | undefined
+  let restartUntil = 0
 
   function startClock() {
     if (interval) return
@@ -108,6 +109,7 @@ export function attachParty(server: UpgradeServer, path = '/api/party') {
 
   server.on('upgrade', (req, socket, head) => {
     if (req.url?.split('?')[0] !== path) return
+    if (performance.now() < restartUntil) return socket.destroy()
     if (req.headers.origin !== undefined && !roomOriginAllowed(req.headers.origin, req.headers.host, path)) {
       return socket.destroy()
     }
@@ -227,4 +229,11 @@ export function attachParty(server: UpgradeServer, path = '/api/party') {
     wss.close()
     rooms.clear()
   })
+
+  // 包含正在握手的连接和暂时掉线的席位。只在空房时短暂暂停新连接。
+  return function reserveRestart() {
+    if (wss.clients.size || rooms.size) return false
+    restartUntil = performance.now() + 15_000
+    return true
+  }
 }

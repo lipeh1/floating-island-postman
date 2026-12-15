@@ -62,6 +62,7 @@ test('只提供游戏静态资源，不接管其他页面或服务端代码', as
   assert.equal((await fetch(host + '/party/', { method: 'POST' })).status, 405)
   assert.equal((await fetch(host + '/party/api/party')).status, 426)
   assert.equal(await (await fetch(host + '/party/healthz')).text(), 'ok')
+  assert.match((await (await fetch(host + '/party/version.txt')).text()).trim(), /^(?:local|[a-f0-9]{40})$/)
 })
 
 test('同端口和两个正式入口的 WebSocket 能加入同一间房，其他站点不可加入', { timeout: 8000 }, async () => {
@@ -86,5 +87,38 @@ test('同端口和两个正式入口的 WebSocket 能加入同一间房，其他
     await assert.rejects(join(a.room, 'https://example.org'), { code: 'ECONNRESET' })
   } finally {
     for (const ws of clients) ws.terminate()
+  }
+})
+
+test('只允许内部空闲检查预留重启窗口，联机和断线重连期间拒绝切换', { timeout: 8000 }, async () => {
+  const root = fileURLToPath(new URL('../.local/host/dist/', import.meta.url))
+  const server = createSite(root)
+  server.listen(0, '127.0.0.1')
+  await once(server, 'listening')
+  const base = 'http://127.0.0.1:' + server.address().port
+  const reserve = (headers = {}) => fetch(base + '/_island-party/reserve', { method: 'POST', headers })
+  const open = () => new WebSocket(base.replace('http:', 'ws:') + '/party/api/party')
+  try {
+    assert.equal((await reserve({ Origin: publicLobby })).status, 405)
+    assert.equal((await fetch(base + '/party/_island-party/reserve', { method: 'POST' })).status, 405)
+    const a = open()
+    await once(a, 'open')
+    assert.equal((await reserve()).status, 409)
+    a.send(JSON.stringify({ type: 'enter', room: '', animal: 'cat', name: '小岛' }))
+    const welcome = JSON.parse((await once(a, 'message'))[0].toString())
+    a.close()
+    await once(a, 'close')
+    assert.equal((await reserve()).status, 409)
+    const b = open()
+    await once(b, 'open')
+    b.send(JSON.stringify({ type: 'enter', room: welcome.room, token: welcome.token, animal: 'cat', name: '小岛' }))
+    assert.equal(JSON.parse((await once(b, 'message'))[0].toString()).type, 'welcome')
+    b.send(JSON.stringify({ type: 'leave' }))
+    await once(b, 'close')
+    assert.equal((await reserve()).status, 204)
+    await assert.rejects(once(open(), 'open'), { code: 'ECONNRESET' })
+    assert.equal((await fetch(base + '/party/healthz')).status, 200)
+  } finally {
+    server.close()
   }
 })
