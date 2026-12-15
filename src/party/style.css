@@ -241,6 +241,8 @@ h1 img { width: 100%; height: auto }
 }
 .nametag.self { z-index: 3 }
 .nametag.self span { background: var(--ink-player); color: #123257 }
+.nametag.receiver { z-index: 2 }
+.nametag.receiver span { color: white; background: #075773; border-color: #ffed6c; box-shadow: 0 0 0 2px #163452, 0 0 11px #fff686 }
 .nametag.self::after {
   content: "";
   position: absolute;
@@ -280,7 +282,7 @@ h1 img { width: 100%; height: auto }
   gap: 10px;
   align-items: center;
 }
-#launch p, #objective, #condition {
+#launch p, .cue, #condition {
   font-size: clamp(13px, 1.75vh, 17px);
   border-radius: 30px;
   color: white;
@@ -306,7 +308,8 @@ h1 img { width: 100%; height: auto }
 .meter .icon-star { stroke: #ffcf36 }
 .divider { height: 1em; width: 2px; background: #c0e2ff66; margin: 0 .31em }
 #score { color: #ffde49 }
-#objective { margin-top: 5px; font-size: clamp(12px, 1.64vh, 17px) }
+.cue { margin-top: 5px; font-size: clamp(12px, 1.64vh, 17px) }
+#announcement { color: #ffe67f }
 .vitals { position: absolute; top: var(--top); left: var(--left); display: grid; gap: 6px }
 #invite:not([hidden]) ~ #tools { z-index: 2 }
 body[data-online=yes] .vitals { top: calc(var(--top) + 55px) }
@@ -472,6 +475,7 @@ body[data-finish=win] #savePhoto { display: inline-flex }
 #savePhoto .icon { width: 1.25em; height: 1.25em }
 #achievements { padding: 0; margin: 13px auto; list-style: none; font-size: 15px; max-height: 42dvh; overflow-y: auto; touch-action: pan-y }
 #achievements li { display: flex; gap: 5px; justify-content: space-between; padding: 9px; border-bottom: 2px dashed #e5d6ab }
+#achievements li strong { overflow: hidden; white-space: nowrap; text-overflow: ellipsis }
 #achievements li span { color: #2e6988; white-space: nowrap }
 #waiting { margin-top: 16px }
 @keyframes unfold { from { opacity: .25; transform: scale(.93) translateY(12px) } }
@@ -479,7 +483,7 @@ body[data-finish=win] #savePhoto { display: inline-flex }
 @media (min-aspect-ratio: 109/100) and (min-width: 980px) {
   .mission { display: flex; align-items: center; gap: 6px; padding-right: 1em; background: #153356f2; border-radius: 28px; box-shadow: 0 3px #112b4c45; border: 2px solid white }
   .meter { box-shadow: none; border: none; background: none; padding: .3em .77em; min-height: 38px }
-  #objective { margin: 0; padding: 0 0 0 1em; background: transparent; border-left: 1px solid #ffffff69; border-radius: 0 }
+  .cue { margin: 0; padding: 0 0 0 1em; background: transparent; border-left: 1px solid #ffffff69; border-radius: 0 }
 }
 @media (min-aspect-ratio: 109/100) and (max-width: 1050px) {
   .modes { width: 35vw }
@@ -540,6 +544,7 @@ body[data-finish=win] #savePhoto { display: inline-flex }
   .circle { width: 43px; height: 43px; font-size: 15px; border-width: 2.5px }
   #invite { font-size: 14px; min-height: 42px; padding: 0 12px }
   .room-sign, .mission { top: calc(var(--top) + 58px) }
+  .mission { width: 100%; pointer-events: none }
   .room-sign { min-height: 39px; font-size: 15px }
   .room-sign b { font-size: 17px }
   #keys { display: none }
@@ -550,7 +555,7 @@ body[data-finish=win] #savePhoto { display: inline-flex }
   #hearts .icon { width: 25px; height: 25px }
   #condition { font-size: 12px }
   .meter { min-height: 39px; padding: .25em .89em; font-size: 18px }
-  #objective { margin-top: 4px; font-size: 12px }
+  .cue { margin-top: 4px; font-size: 12px }
   #event { padding: 8px 14px; font-size: 13px }
   #toast { top: 23%; font-size: 13px }
 }
@@ -606,7 +611,7 @@ body[data-finish=win] #savePhoto { display: inline-flex }
   .modes #create { min-height: 47px; font-size: 18px }
   .modes button { min-height: 43px; font-size: 14px }
   #launch p { display: none }
-  #launch, #event { bottom: calc(var(--bottom) + 109px) }
+  #launch, #event { bottom: calc(var(--bottom) + 120px) }
   #launch #start { min-height: 43px }
   #event { padding: 4px 10px; font-size: 11px }
   .room-sign, .mission { top: calc(var(--top) + 46px) }
@@ -630,8 +635,8 @@ body[data-finish=win] #savePhoto { display: inline-flex }
   #condition { font-size: 11px }
   .room-sign, .meter { min-height: 33px; border-width: 1.5px; font-size: 14px }
   .room-sign b { font-size: 14px }
-  .room-sign span, #objective { font-size: 11px }
-  #objective { margin-top: 3px }
+  .room-sign span, .cue { font-size: 11px }
+  .cue { margin-top: 3px }
   #launch p { display: none }
   #start, #guest { min-width: 130px; min-height: 40px; font-size: 15px; border-width: 2px; padding-block: 0 }
   #guest { padding-top: 9px }
@@ -660,19 +665,19 @@ body[data-finish=win] #savePhoto { display: inline-flex }
   #hearts .icon { width: 18px; height: 18px }
   #condition { max-width: 65px; text-align: center }
   .meter { font-size: 15px; min-height: 33px; padding: .19em .66em }
-  #objective { font-size: 11px }
+  .cue { font-size: 11px; max-width: 61vw; white-space: normal; text-wrap: balance }
   #tools { gap: 5px }
   #tools .circle { width: 36px; height: 36px }
 }
 @media (min-aspect-ratio: 109/100) and (max-width: 979px) {
   .mission { display: flex; align-items: center; background: #153356f2; border-radius: 20px; border: 1.5px solid #fff }
   .meter { min-height: 32px; padding: 4px 11px; font-size: 15px; border: none; box-shadow: none; background: none }
-  #objective { font-size: 11px; margin: 0; border-left: 1px solid #ffffff78; padding-block: 0; background: none; border-radius: 0 }
+  .cue { font-size: 11px; margin: 0; border-left: 1px solid #ffffff78; padding-block: 0; background: none; border-radius: 0; max-width: max(120px, 100vw - 480px); white-space: normal; text-wrap: balance }
 }
 @media (min-aspect-ratio: 109/100) and (max-width: 665px) {
   .mission { flex-direction: column; border-radius: 13px }
   .meter { min-height: 22px; padding: 0 10px; font-size: 13px }
-  #objective { border: none; padding: 1px 8px 3px; font-size: 10px }
+  .cue { border: none; padding: 1px 8px 3px; font-size: 10px }
   #invite span { display: none }
   .actions { transform: scale(.76) }
   #event { padding: 4px 7px; font-size: 10px }
@@ -697,8 +702,12 @@ body[data-finish=win] #result::backdrop { background: transparent; backdrop-filt
   body[data-finish=win] #result h2 { font-size: 18px }
   body[data-finish=win] #result button { min-height: 38px }
   body[data-finish=win] #achievements { max-height: 20dvh; margin: 6px auto }
+  #achievements li { padding-inline: 2px }
   .results-heading { gap: 5px }
   body[data-finish=win] #savePhoto { font-size: 11px; padding-inline: 7px; min-height: 31px }
+}
+@media (min-aspect-ratio: 109/100) and (max-width: 800px) {
+  body[data-finish=win] #result { width: 41vw; left: 3vw }
 }
 @media (max-height: 638px) and (max-aspect-ratio: 108/100) {
   body[data-finish=win] #achievements { max-height: 14dvh }

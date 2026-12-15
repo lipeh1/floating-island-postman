@@ -35,11 +35,17 @@ try {
 } catch { /* 禁用存储时仍然可以开房。 */ }
 
 function say(message: string) {
-  const el = byId('toast')
+  const inPlay = session?.game.phase === 'play'
+  const el = byId(inPlay ? 'announcement' : 'toast')
   clearTimeout(toastTimer)
+  byId('objective').hidden = inPlay
+  byId(inPlay ? 'toast' : 'announcement').hidden = true
   el.textContent = message
   el.hidden = false
-  toastTimer = window.setTimeout(() => { el.hidden = true }, 2300)
+  toastTimer = window.setTimeout(() => {
+    el.hidden = true
+    byId('objective').hidden = false
+  }, inPlay ? 1700 : 2300)
 }
 const display = hud(play, say)
 const modal = () => document.querySelector('dialog[open]') !== null
@@ -47,7 +53,9 @@ const pad = controls(() => view === 'match' && !modal() && !document.hidden, () 
   if (!session) return
   const { local, game } = session
   if (!local.hp) return say('等待伙伴靠近救援')
-  if (interaction(game, local, weatherAt(game)).kind === 'none') say('靠近木箱、倒下的伙伴或风中的绳桩')
+  if (interaction(game, local, weatherAt(game)).kind === 'none') {
+    say(session.code && local.star && !local.relay ? '靠近前方空手的队友，就能传星' : '靠近木箱、倒下的伙伴或风中的绳桩')
+  }
 })
 
 function profile(): Profile {
@@ -77,6 +85,8 @@ function screen(value: typeof view) {
   byId('network').hidden = true
   byId('invite').hidden = true
   byId('toast').hidden = true
+  byId('announcement').hidden = true
+  byId('objective').hidden = false
   byId('createText').textContent = invitation ? '加入 ' + invitation : '创建房间'
   canvas.style.cursor = ''
   pad.reset()

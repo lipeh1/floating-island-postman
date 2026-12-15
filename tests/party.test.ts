@@ -74,6 +74,98 @@ it('星星只供一人拾取和交付，齿轮会修复停电的灯塔', () => {
   expect(g.players[0]!.score).toBe(2)
 })
 
+it('接力只传一次，到达金圈才加成，另一位队友不能继续传送或重复得分', () => {
+  const g = play()
+  const [one, two] = [g.players[0]!, g.players[1]!]
+  const three = seat(g, '小浪', 'chick')!
+  g.pickups = []
+  Object.assign(one, { x: 0, z: 3, star: 1 })
+  Object.assign(two, { x: 0, z: -.5 })
+  Object.assign(three, { x: 0, z: -3.5 })
+  const input = new Map(g.players.map(p => [p.id, { ...idle, use: true }]))
+  for (let i = 0; i < 4; i++) advance(g, input)
+  expect(g.players.map(p => p.star)).toEqual([0, 1, 0])
+  expect(g.players.map(p => p.passes)).toEqual([1, 0, 0])
+  expect(two.relay?.from).toBe(one.name)
+  expect(g.total).toBe(0)
+  Object.assign(two, dock)
+  step(g, idle, 15)
+  expect(two.relay).toBeUndefined()
+  expect(two.score).toBe(1)
+  expect(g.total).toBe(2)
+  expect(three.star).toBe(0)
+})
+
+it('最后一帧往金圈里传星，无论哪一方是房主都能点亮第六盏灯', () => {
+  for (const sender of [0, 1]) {
+    const g = play()
+    g.time = LENGTH - STEP
+    g.total = g.goal - 2
+    g.pickups = []
+    const runner = g.players[sender]!
+    const partner = g.players[1 - sender]!
+    Object.assign(runner, { x: 0, z: -1.42, star: 1 })
+    Object.assign(partner, dock)
+    advance(g, new Map([[runner.id, { ...idle, use: true }]]))
+    expect(g.phase).toBe('win')
+    expect(partner.score).toBe(1)
+    expect(runner.passes).toBe(1)
+    expect(g.total).toBe(g.goal)
+  }
+})
+
+it('抢传时只接一颗，金星的接力加成不超过本场上限，齿轮仍可修灯', () => {
+  const g = play('night')
+  const [one, two] = [g.players[0]!, g.players[1]!]
+  const three = seat(g, '小浪', 'chick')!
+  g.pickups = []
+  Object.assign(one, { x: 0, z: 1, star: 2 })
+  Object.assign(two, { x: .5, z: 1, star: 3 })
+  Object.assign(three, { x: 0, z: -2 })
+  const input = new Map([1, 2].map(id => [id, { ...idle, use: true }]))
+  advance(g, input)
+  expect(g.players.map(p => p.star)).toEqual([0, 3, 2])
+  Object.assign(three, dock)
+  step(g)
+  expect(g.repaired).toBe(1)
+  expect(g.total).toBe(3)
+  Object.assign(two, { x: 0, z: -1.4 })
+  advance(g, input)
+  expect(g.total).toBe(g.goal / 6)
+  expect(three.score).toBe(5)
+  expect(two.passes).toBe(1)
+})
+
+it('传星排除离线、电脑、后方、搬箱和手上有星的玩家，优先救人，落水后不会保留加成', () => {
+  const g = play()
+  g.pickups = []
+  const [p, q] = [g.players[0]!, g.players[1]!]
+  Object.assign(p, { x: 0, z: 1, star: 1 })
+  Object.assign(q, { x: 0, z: 0 })
+  const action = () => interaction(g, p, weatherAt(g)).kind
+  const base = { ...q }
+  for (const props of [{ online: false }, { bot: true }, { z: 2 }, { z: -5 }, { star: 3 }, { hook: 1 }]) {
+    Object.assign(q, base, props)
+    expect(action()).not.toBe('pass')
+  }
+  Object.assign(q, base)
+  g.crates[0]!.owner = q.id
+  expect(action()).not.toBe('pass')
+  g.crates[0]!.owner = 0
+  q.hp = 0
+  expect(action()).toBe('revive')
+  step(g, { ...idle, use: true })
+  expect(p.passes).toBe(0)
+  expect(p.saves).toBe(1)
+  expect(action()).toBe('pass')
+  step(g, { ...idle, use: true })
+  Object.assign(q, { x: 18, shield: -1 })
+  step(g, idle, 20)
+  expect(q.star).toBe(0)
+  expect(q.relay).toBeUndefined()
+  expect(g.total).toBe(0)
+})
+
 it('拾箱、放下、跳跃、冲刺有实际效果，涨潮时站上箱子不会失去爱心', () => {
   const g = play('tide')
   const p = g.players[0]!

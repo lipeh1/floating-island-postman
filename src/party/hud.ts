@@ -5,7 +5,7 @@ import type { createSound } from '../sound'
 import { byId } from './controls'
 import type { Session } from './session'
 
-const actions = { revive: '救起', take: '搬箱', put: '放下', hook: '抓紧', unhook: '松手', none: '互动' }
+const actions = { revive: '救起', pass: '传星', take: '搬箱', put: '放下', hook: '抓紧', unhook: '松手', none: '互动' }
 
 function text(id: string, value: string) {
   const item = byId(id)
@@ -18,7 +18,8 @@ function time(left: number) {
 export function hud(play: ReturnType<typeof createSound>, say: (message: string) => void) {
   const result = byId<HTMLDialogElement>('result')
   const hearts = byId('hearts')
-  let last = { hp: 3, carried: 0, total: 0, wave: -1, saves: 0, round: -1 }
+  const initial = { hp: 3, carried: 0, total: 0, wave: -1, saves: 0, round: -1, passes: 0, received: -1 }
+  let last = { ...initial }
   let finish = 0
   let ended = false
 
@@ -27,7 +28,7 @@ export function hud(play: ReturnType<typeof createSound>, say: (message: string)
     delete document.body.dataset.finish
     finish = 0
     ended = false
-    last = { hp: 3, carried: 0, total: 0, wave: -1, saves: 0, round: -1 }
+    last = { ...initial }
   }
 
   function end(session: Session, now: number) {
@@ -43,6 +44,7 @@ export function hud(play: ReturnType<typeof createSound>, say: (message: string)
     }
     if (now < finish || ended) return
     ended = true
+    byId('countdown').hidden = true
     byId('savedPhoto').hidden = true
     text('resultTitle', game.phase === 'win' ? '全员获救！' : game.time < LENGTH ? '全队都倒下了' : '星光还差一点')
     const summary = '点亮 ' + lightProgress(game).lit + ' / 6 盏灯 · '
@@ -50,12 +52,14 @@ export function hud(play: ReturnType<typeof createSound>, say: (message: string)
       : game.time < LENGTH ? '下次靠近倒下的伙伴，按互动救起。' : '分头收集星星，带回北边的金圈。'))
     const results = byId('achievements')
     results.replaceChildren()
+    const relay = game.players.some(p => p.passes)
     for (const p of game.players) {
       const row = document.createElement('li')
       const name = document.createElement('strong')
       name.textContent = p.name + (p.bot ? ' · 电脑' : p.id === me ? ' · 你' : '')
+      name.title = name.textContent
       const value = document.createElement('span')
-      value.textContent = '运星 ' + p.score + '　救援 ' + p.saves
+      value.textContent = '运星 ' + p.score + (relay ? ' 传星 ' + p.passes : '') + ' 救援 ' + p.saves
       row.append(name, value)
       results.append(row)
     }
@@ -79,6 +83,7 @@ export function hud(play: ReturnType<typeof createSound>, say: (message: string)
     if (last.round !== game.round) {
       reset()
       last.round = game.round
+      last.total = game.total
       if (game.phase === 'play') play('depart')
     }
     const w = weatherAt(game)
@@ -100,8 +105,12 @@ export function hud(play: ReturnType<typeof createSound>, say: (message: string)
     text('timer', time(Math.max(0, Math.min(LENGTH, Math.ceil(LENGTH - game.time)))))
     const full = game.total >= target
     text('objective', !me.hp ? '倒下了，等伙伴救援' :
+      action.kind === 'revive' ? '按互动救起' + action.friend.name :
+      action.kind === 'pass' ? '传星给' + action.partner.name + (full ? '' : '　+1') :
+      me.star && me.relay ? full ? '接力送进金圈可回血' : '接力送到金圈，额外 +1 星' :
       me.star === 2 ? '带齿轮回北边金圈修灯' :
       full ? '已亮 ' + lit + '/6 盏 · 继续运星可回血' :
+      me.star && code && count > 1 ? '送到金圈，或传给前方队友' :
       me.star ? '拿到星星，带回北边金圈' : '碰星星，送到北边金圈')
     const beginning = game.time < 0
     byId('countdown').hidden = !beginning
@@ -114,6 +123,10 @@ export function hud(play: ReturnType<typeof createSound>, say: (message: string)
       me.boost > game.time ? '加速 ' + seconds(me.boost) : code ? '' : '单人练习')
     byId('condition').classList.toggle('alarm', me.wet > .15 || !me.hp)
     if (last.hp > me.hp) { play('miss'); say(me.hp === 0 ? '向伙伴发出求救吧' : '落水了，短暂护盾已开启') }
+    if (last.passes < me.passes) { play('mail'); say('传星成功！') }
+    if (me.relay && me.relay.at !== last.received) {
+      say('接到了' + me.relay.from + '的' + (me.relay.value === 2 ? '齿轮' : '星星') + '！')
+    }
     if (last.total < game.total) {
       play('star')
       if (last.total < game.goal && game.total >= game.goal) say('六盏灯全部点亮，等救援船靠岸！')
@@ -133,7 +146,8 @@ export function hud(play: ReturnType<typeof createSound>, say: (message: string)
       text('avoid', clear ? '趁现在收集星星，送到灯塔' : note.tip)
       if (last.wave !== w.wave) play('turn')
     }
-    last = { hp: me.hp, carried: me.star, total: game.total, wave: w.wave, saves: me.saves, round: game.round }
+    last = { hp: me.hp, carried: me.star, total: game.total, wave: w.wave, saves: me.saves, round: game.round,
+      passes: me.passes, received: me.relay?.at ?? -1 }
   }
   return { draw, reset }
 }

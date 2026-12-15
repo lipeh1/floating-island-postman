@@ -1,7 +1,7 @@
 import { test, expect, type Page } from '@playwright/test'
 import { readFile } from 'node:fs/promises'
 import { animals } from '../src/game/archipelago'
-import { lobby, seat, startRound, type World } from '../src/game/party'
+import { advance, lobby, seat, startRound, type World } from '../src/game/party'
 import type { Packet } from '../src/game/partyProtocol'
 
 function observe(page: Page) {
@@ -146,6 +146,49 @@ test('输入房间码加入，屏幕摇杆与跳跃支持同时操作，移交�
   }
 })
 
+test('窄屏指明接力队友，触摸传星后连按互动不会重复转交', async ({ browser }) => {
+  const page = await browser.newPage({ viewport: { width: 320, height: 568 }, hasTouch: true, isMobile: true })
+  const game = lobby()
+  seat(game, '小海盐', 'penguin')
+  seat(game, '海边的花耳兔桃桃', 'bunny')
+  startRound(game)
+  game.time = 1
+  game.schedule[0] = 'whale'
+  game.pickups = []
+  Object.assign(game.players[0]!, { star: 1 })
+  Object.assign(game.players[1]!, { x: 0, z: -2 })
+  let presses = 0
+  try {
+    await page.routeWebSocket('**/api/party', socket => {
+      socket.onMessage(message => {
+        const cmd = JSON.parse(message.toString())
+        if (cmd.type === 'enter') {
+          socket.send(JSON.stringify({ type: 'welcome', id: 1, room: 'ABCDEF', token: 'replay' }))
+        } else if (cmd.type === 'input' && cmd.input.use) {
+          presses++
+          advance(game, new Map([[1, cmd.input]]))
+        } else return
+        socket.send(JSON.stringify({ type: 'state', host: 1, game }))
+      })
+    })
+    await page.goto('/')
+    await page.locator('#create').tap()
+    await expect(page.locator('.nametag.receiver')).toContainText('海边的花耳兔桃桃')
+    await expect(page.locator('#objective')).toBeVisible()
+    await expect(page.locator('#objective')).toContainText('传星')
+    await expect(page.locator('#useText')).toHaveText('传星')
+    await page.locator('#use').tap()
+    await expect(page.locator('#announcement')).toHaveText('传星成功！')
+    await expect(page.locator('#announcement')).toBeVisible()
+    await expect(page.locator('.nametag.receiver')).toHaveCount(0)
+    await page.keyboard.press('e')
+    await expect.poll(() => presses).toBe(2)
+    expect(game.players.map(p => [p.star, p.passes])).toEqual([[0, 1], [1, 0]])
+  } finally {
+    await page.close()
+  }
+})
+
 test('重放八人获救快照，窄屏能保存整队合影并返回首页', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 })
   const game = lobby()
@@ -154,6 +197,7 @@ test('重放八人获救快照，窄屏能保存整队合影并返回首页', as
   game.phase = 'win'
   game.time = 180
   game.total = game.goal
+  game.players[0]!.passes = 3
   await page.routeWebSocket('**/api/party', socket => {
     socket.onMessage(message => {
       if (JSON.parse(message.toString()).type !== 'enter') return
@@ -164,6 +208,7 @@ test('重放八人获救快照，窄屏能保存整队合影并返回首页', as
   await page.goto('/')
   await page.locator('#create').click()
   await expect(page.locator('#achievements li')).toHaveCount(8)
+  await expect(page.locator('#achievements li').first()).toContainText('传星 3')
   await expect(page.locator('#again')).toBeInViewport({ ratio: .99 })
   const file = page.waitForEvent('download')
   await page.locator('#savePhoto').click()

@@ -83,7 +83,9 @@ export function rescue(copy: Copy) {
     c.fillStyle = '#196b84'
     const stars = crew.reduce((s, p) => s + p.score, 0)
     const saves = crew.reduce((s, p) => s + p.saves, 0)
-    c.fillText('运回 ' + stars + ' 颗星　·　救援 ' + saves + ' 次', 62, 1176)
+    const passes = crew.reduce((s, p) => s + p.passes, 0)
+    const relay = passes ? '　·　传星 ' + passes + ' 次' : ''
+    c.fillText('运回 ' + stars + ' 颗星' + relay + '　·　救援 ' + saves + ' 次', 62, 1176, 510)
     c.fillStyle = '#143155'
     c.textAlign = 'right'
     const names = crew.map(p => p.name + (p.bot ? '（电脑）' : ''))

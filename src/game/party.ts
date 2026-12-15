@@ -19,6 +19,8 @@ export interface Player extends Point {
   star: number
   score: number
   saves: number
+  passes: number
+  relay?: Point & { y: number, at: number, value: number, from: string }
   hook: number
   wet: number
   shield: number
@@ -53,6 +55,7 @@ export const idle: Input = { x: 0, z: 0 }
 export const DASH_DELAY = 3.2
 export const WET_LIMIT = 2.5
 export const MAX_HP = 3
+export const RELAY_TIME = .42
 
 // 每一场只开放一盏新灯，漏掉的灯可以在后续事件中补上。
 export function lightProgress(world: World) {
@@ -82,7 +85,7 @@ function makePlayer(profile: Identity): Player {
   const { id, name, animal, bot, online } = profile
   return {
     id, name, animal, bot, online, ...startingPositions[id - 1]!, y: 0, vx: 0, vy: 0, vz: 0, yaw: 0,
-    hp: MAX_HP, star: 0, score: 0, saves: 0, hook: -1, wet: 0, shield: -4, boost: -4,
+    hp: MAX_HP, star: 0, score: 0, saves: 0, passes: 0, hook: -1, wet: 0, shield: -4, boost: -4,
     dash: -4, nextDash: -4, flash: -4, emote: null, emoteEnd: -4,
   }
 }
@@ -153,6 +156,14 @@ export function interaction(world: World, p: Player, w: Weather) {
   if (crateAt(world, p)) return { kind: 'put' } as const
   const index = posts.findIndex(post => distance(post, p) < 1.7 && tileY(tileAt(post), w) > -1)
   if (index >= 0 && w.event === 'twister') return { kind: 'hook', index } as const
+  // 一颗星只能交接一次。选离金圈最近的空手队友，避免在人群中反复传回。
+  if (p.star && !p.bot && !p.relay && p.y >= -.1 && world.phase === 'play') {
+    const ahead = distance(p, dock) - .45
+    const partner = nearest(dock, world.players.filter(q => q.id !== p.id && q.online && q.hp &&
+      !q.bot && !q.star && q.hook < 0 && q.y >= -.1 && !crateAt(world, q) &&
+      distance(p, q) <= 4.6 && distance(q, dock) < ahead))
+    if (partner) return { kind: 'pass', partner } as const
+  }
   const crate = world.crates.find(c => !c.owner && distance(c, p) < 1.62 && floorY(c, w) > -1)
   if (crate) return { kind: 'take', crate } as const
   return { kind: 'none' } as const
@@ -168,6 +179,14 @@ function use(world: World, p: Player, w: Weather) {
       friend.emote = 'heart'
       friend.emoteEnd = world.time + 2
       p.saves++
+      break
+    }
+    case 'pass': {
+      const { partner } = action
+      partner.star = p.star
+      partner.relay = { from: p.name, value: p.star, at: world.time, x: p.x, y: p.y, z: p.z }
+      p.star = 0
+      p.passes++
       break
     }
     case 'hook':
@@ -190,6 +209,7 @@ function hurt(world: World, p: Player) {
   if (world.phase === 'play' && world.time >= p.shield) {
     p.hp--
     p.star = 0
+    delete p.relay
     p.flash = world.time + 1
     p.shield = world.time + 4
   }
@@ -211,8 +231,9 @@ function reward(world: World, p: Player, w: Weather, random: () => number) {
   if (p.bot && world.total >= capacity) return
   if (p.star && distance(p, dock) < 1.68) {
     if (p.star === 2) world.repaired++
-    const surplus = world.total + p.star > capacity
-    world.total = Math.min(capacity, world.total + p.star)
+    const value = p.star + (p.relay ? 1 : 0)
+    const surplus = world.total + value > capacity
+    world.total = Math.min(capacity, world.total + value)
     p.score += p.star
     p.star = 0
     if (surplus || p.score % 3 === 0) p.hp = Math.min(MAX_HP, p.hp + 1)
@@ -223,6 +244,7 @@ function reward(world: World, p: Player, w: Weather, random: () => number) {
     if (item.type === 'shield') p.shield = world.time + 15
     else if (item.type === 'speed') p.boost = world.time + 16
     else if (!p.star) {
+      delete p.relay
       p.star = item.type === 'gear' ? 2 : item.type === 'gold' ? 3 : 1
     } else continue
     if (item.type === 'star') {
@@ -333,8 +355,11 @@ export function advance(world: World, inputs: Map<number, Input>, random = Math.
   if (world.time < 0) return
   const w = weatherAt(world)
   updateWeather(world, w, previous, random)
+  const runners: Player[] = []
   for (const p of world.players) {
     if (!p.online) continue
+    // 接星人已站在金圈里时，当步结算，短暂保留轨迹供各端播放。
+    if (!p.star && p.relay && world.time - p.relay.at > RELAY_TIME) delete p.relay
     const input = inputs.get(p.id) ?? idle
     if (input.emote && p.emoteEnd - world.time < 1.6) {
       p.emote = input.emote
@@ -350,10 +375,12 @@ export function advance(world: World, inputs: Map<number, Input>, random = Math.
     if (p.y < w.water - .05 && w.water > 0 && world.time >= p.shield) p.wet += STEP
     else p.wet = Math.max(0, p.wet - STEP * 1.5)
     if (p.y < -1.45 || p.wet >= WET_LIMIT) hurt(world, p)
-    else if (world.phase === 'play' && p.y >= -.12) reward(world, p, w, random)
+    else if (p.y >= -.12) runners.push(p)
   }
 
   if (world.phase !== 'play') return
+  // 先处理完所有人的传星和移动，再结算金圈。最后一帧接力也不受座位顺序影响。
+  for (const p of runners) reward(world, p, w, random)
   if (!world.players.some(p => p.online && p.hp)) world.phase = 'lost'
   else if (world.time >= LENGTH) world.phase = world.total >= world.goal ? 'win' : 'lost'
 }

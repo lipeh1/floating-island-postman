@@ -6,7 +6,7 @@ import { crewColors, reactions } from '../content/party'
 import {
   dock, floorY, hexes, highGround, posts, tileAt, tileY, weatherAt, type Point, type Weather,
 } from '../game/archipelago'
-import { ground, lightProgress, type Player, type World } from '../game/party'
+import { ground, interaction, lightProgress, RELAY_TIME, type Player, type World } from '../game/party'
 import { circle, glow, makeActor, shadow, type Copy } from './partyAssets'
 
 function at(group: Group, point: Point, y: number) {
@@ -112,7 +112,7 @@ function participant(copy: Copy, parent: HTMLElement, player: Player) {
   const position = new Vector3()
   const lash = new Vector3()
   let fresh = true
-  function update(p: Player, game: World, w: Weather, camera: OrthographicCamera, self: boolean, t: number, dt: number) {
+  function update(p: Player, game: World, w: Weather, camera: OrthographicCamera, self: boolean, t: number, dt: number, receiver?: number) {
     root.visible = p.online
     labels.el.hidden = !p.online
     if (!p.online) {
@@ -154,20 +154,30 @@ function participant(copy: Copy, parent: HTMLElement, player: Player) {
       line.scale.x = lash.length() * 6.4
       line.rotation.y = -Math.atan2(lash.z, lash.x)
     }
-    star.visible = p.star === 1 || p.star === 3
-    gear.visible = p.star === 2
-    spark.visible = !!p.star
-    if (p.star) {
-      const item = p.star === 2 ? gear : star
-      item.scale.setScalar(p.star === 3 ? 1.04 : .756)
+    const arc = p.relay && t ? Math.max(0, 1 - (game.time - p.relay.at) / RELAY_TIME) : 0
+    const value = p.star || (arc ? p.relay!.value : 0)
+    star.visible = value === 1 || value === 3
+    gear.visible = value === 2
+    spark.visible = !!value
+    if (value) {
+      const item = value === 2 ? gear : star
+      item.scale.setScalar(value === 3 ? 1.04 : .756)
       item.rotation.set(-.66, 0, Math.sin(t * 4) * .17)
       item.position.set(x + .51, view.position.y + (carrying ? 2.74 : 1.75), z)
+      if (arc && p.relay) {
+        const start = p.relay
+        item.position.lerp(lash.set(start.x + .51, start.y + 1.75, start.z), arc)
+        item.position.y += 5 * arc * (1 - arc)
+        item.rotation.z += arc * 2 * Math.PI
+      }
       spark.position.copy(item.position)
+      spark.scale.setScalar(arc ? 2.8 : 2)
     }
     coord.set(x, view.position.y + (carrying ? 2.852 : p.hp ? 2.084 : 1.264), z).project(camera)
     labels.el.style.transform = 'translate3d(' + Math.round((coord.x + 1) * innerWidth / 2) + 'px,' +
       Math.round((1 - coord.y) * innerHeight / 2) + 'px,0) translate(-50%,-100%)'
     labels.el.classList.toggle('self', self)
+    labels.el.classList.toggle('receiver', p.id === receiver)
     const title = (p.bot ? '电脑·' : '') + p.name
     if (labels.text.textContent !== title) labels.text.textContent = title
     labels.face.hidden = !p.emote || p.emoteEnd <= game.time
@@ -245,6 +255,8 @@ export function partyBoard(copy: Copy, labels: HTMLElement) {
   })
   const crates = Array.from({ length: 4 }, () => copy('Crate'))
   root.add(...crates)
+  const path = Array.from({ length: 6 }, () => circle(.087, '#fffa96', .087))
+  root.add(...path)
   const items = Array.from({ length: 12 }, () => makePickup(copy))
   root.add(...items.map(o => o.root))
   const whale = copy('Ferry'), twister = copy('Twister')
@@ -337,6 +349,16 @@ export function partyBoard(copy: Copy, labels: HTMLElement) {
     whale.visible = w.event === 'whale' && w.age < 27
     if (whale.visible) at(whale, w.ferry, w.age > 26.5 ? -1.5 : .052 * Math.sin(t * 2.6))
 
+    const action = interaction(game, local, w)
+    const partner = action.kind === 'pass' ? action.partner : undefined
+    path.forEach((spot, i) => {
+      spot.visible = !!partner
+      if (!partner) return
+      const k = .16 + (i + (t * 4 % 1)) * .115
+      spot.position.set(local.x + (partner.x - local.x) * k,
+        Math.max(local.y, partner.y, w.water) + .14, local.z + (partner.z - local.z) * k)
+      spot.scale.setScalar(.72 + k)
+    })
     for (const id of players.keys()) if (!game.players.some(p => p.id === id)) remove(id)
     for (const p of game.players) {
       const me = local.id === p.id
@@ -346,7 +368,7 @@ export function partyBoard(copy: Copy, labels: HTMLElement) {
         players.set(p.id, a)
         root.add(a.root)
       }
-      players.get(p.id)!.update(me ? local : p, game, w, camera, me, t, dt)
+      players.get(p.id)!.update(me ? local : p, game, w, camera, me, t, dt, partner?.id)
     }
     return fog
   }

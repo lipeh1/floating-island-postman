@@ -54,7 +54,8 @@
         <div id="hud" hidden>
           <div class="mission">
             <div class="meter chip"><svg aria-hidden="true" class="icon icon-star"><use href="/party/ui.svg#star"/></svg><strong id="score"></strong><span class="divider"></span><svg aria-hidden="true" class="icon icon-clock"><use href="/party/ui.svg#clock"/></svg><strong id="timer"></strong></div>
-            <p id="objective"></p>
+            <p class="cue" id="objective"></p>
+            <p class="cue" id="announcement" role="status" hidden></p>
           </div>
           <div class="vitals">
             <div id="hearts" role="img"><svg aria-hidden="true" class="icon icon-heart"><use href="/party/ui.svg#heart"/></svg><svg aria-hidden="true" class="icon icon-heart"><use href="/party/ui.svg#heart"/></svg><svg aria-hidden="true" class="icon icon-heart"><use href="/party/ui.svg#heart"/></svg></div>
@@ -132,6 +133,7 @@
           <li><svg aria-hidden="true" class="icon icon-pin"><use href="/party/ui.svg#pin"/></svg>方向键或 WASD 移动，触屏拖左侧摇杆</li>
           <li><svg aria-hidden="true" class="icon icon-jump"><use href="/party/ui.svg#jump"/></svg>空格跳跃，Shift 冲刺可以撞开伙伴</li>
           <li><svg aria-hidden="true" class="icon icon-use"><use href="/party/ui.svg#use"/></svg>E 搬放木箱、抓住绳桩、救队友</li>
+          <li><svg aria-hidden="true" class="icon icon-star"><use href="/party/ui.svg#star"/></svg>联机时，靠近前方空手的队友，按 E 或点「传星」。接力送到金圈多算一颗星。</li>
           <li><svg aria-hidden="true" class="icon icon-emote"><use href="/party/ui.svg#emote"/></svg>按 Q 或点笑脸发出表情</li>
         </ul>
         <p id="manualNote">点击房间码邀请朋友。单人练习自带一名电脑伙伴，它会留给你至少三颗星。</p>
