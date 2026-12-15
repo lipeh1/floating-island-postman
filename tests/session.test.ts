@@ -1,7 +1,9 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { lobby, seat } from '../src/game/party'
+import type { Animal } from '../src/game/archipelago'
+import { modes } from '../src/game/contests'
 import type { Command, Packet } from '../src/game/partyProtocol'
-import { online, type Session } from '../src/party/session'
+import { online, practice, type Session } from '../src/party/session'
 import { publicLobby, sharedLobby } from '../src/game/partySites'
 
 const links: TestLink[] = []
@@ -27,14 +29,14 @@ class TestLink extends EventTarget {
   packet(packet: Packet) {
     this.dispatchEvent(new MessageEvent('message', { data: JSON.stringify(packet) }))
   }
-  connect() {
+  connect(animal: Animal = 'chick') {
     this.open()
     this.packet({ type: 'welcome', room: 'ABCDEF', id: 1, token: 'seat-key' })
-    this.state()
+    this.state(animal)
   }
-  state() {
+  state(animal: Animal = 'chick') {
     const game = lobby()
-    seat(game, '小风车', 'chick')
+    seat(game, '小风车', animal)
     this.packet({ type: 'state', host: 1, game })
   }
 }
@@ -63,6 +65,33 @@ afterEach(() => {
   vi.unstubAllGlobals()
   links.length = 0
 })
+
+it.each([['rilakkuma', 'cat'], ['kiiroitori', 'chick']] as const)(
+  '角色 %s 可以在四种玩法中练习，接入旧房间时保留本机外观', (animal, fallback) => {
+    for (const mode of modes) {
+      const session = practice({ name: '小风车', animal, mode })
+      expect(session.local).toMatchObject({ animal, bot: false })
+      expect(session.game.mode).toBe(mode)
+      const other = session.game.players.slice(1)
+      expect(other).toHaveLength(mode === 'rescue' ? 1 : 3)
+      expect(other[0]?.animal).toBe(animal === 'rilakkuma' ? 'kiiroitori' : 'rilakkuma')
+      expect(new Set(other.map(p => p.animal)).size).toBe(other.length)
+      expect(other.every(p => p.bot && p.animal !== animal)).toBe(true)
+      session.close()
+    }
+    let party!: Session
+    const stop = online({ name: '小风车', animal }, '', {
+      ready: s => { party = s }, status: vi.fn(), error: vi.fn(),
+    })
+    const ws = links[0]!
+    ws.connect(fallback)
+    expect(ws.commands[0]).toMatchObject({ type: 'enter', animal: fallback, avatar: animal })
+    expect(party.local.animal).toBe(animal)
+    ws.state(fallback)
+    expect(party.game.players[0]?.animal).toBe(animal)
+    stop()
+  },
+)
 
 it('旧连接超时后，不会在新连接收到第一帧前关闭它或发送方向输入', () => {
   const { party, stop, hooks } = client()

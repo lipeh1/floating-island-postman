@@ -108,6 +108,7 @@ function participant(copy: Copy, parent: HTMLElement, player: Player) {
   const view = new Group()
   view.add(avatar.root)
   const labels = actorLabel(parent)
+  labels.el.dataset.animal = animal
   const ink = crewColors[id - 1]!
   labels.el.style.setProperty('--ink-player', ink)
   labels.el.style.setProperty('--my-ink', inkColors[id - 1]!)

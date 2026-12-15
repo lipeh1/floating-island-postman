@@ -6,7 +6,7 @@
 
 [本地试玩](#本地试玩) · [在独立服务器上运行](#在独立服务器上运行) · [双站发布](#pr-预览与双站发布) · [贡献一封信](#贡献一封信和一枚-svg-邮戳)
 
-![大厅中选中皇冠追逐，戴着皇冠的船长企鹅站在伙伴们中间](docs/party.jpg)
+![灯塔救援大厅，轻松熊趴在格纹垫上，鼻孔鸡和另外四只伙伴站在两旁](docs/companions.jpg)
 
 ## 和朋友玩
 
@@ -14,9 +14,11 @@
 
 **两个正式入口能一起玩。** 你可以在 Vercel 开房，朋友在腾讯云输入同一个房间码加入，反过来也可以。两端分享的邀请链接都指向腾讯云。角色、音效偏好和邮差收藏保存在各自站点的浏览器存储里，换入口不会同步这些记录。
 
-1. 在大厅选玩法。点小动物或左右箭头选角色，点昵称改名。
+1. 在大厅选玩法。点小动物或左右箭头选角色，点昵称改名。六位伙伴都能参加全部四种玩法，速度、碰撞范围和技能规则相同。
 2. 点「创建房间」，再点左上角房间码，把邀请链接发给朋友。朋友也可以点「加入房间」，输入六位房间码。无需注册。
 3. 房主点「开始派对」。一局结束后可以再来一局，或点「换个玩法」。房间码不变，朋友无需重新加入。房主退出时，其他在线玩家会接任。
+
+从默认的船长企鹅按一次 **←** 选鼻孔鸡（啾啾），按两次选轻松熊（松饼）。在「灯塔救援」里选轻松熊，稍等片刻就能看到它趴在格纹垫上。选它们中的任意一只练习救援，另一只就会作为电脑伙伴陪你运星。切换到[皇冠追逐](docs/party.jpg)还能试戴皇冠。
 
 | 玩法 | 时限 | 怎么赢 | 互动键 E 或右侧手掌 |
 | --- | --- | --- | --- |
@@ -129,7 +131,7 @@ npm run test:browser
 npm run preview
 ```
 
-首次跑浏览器测试时安装一次 Chromium。Linux 缺少系统依赖时使用 `npx playwright install --with-deps --only-shell chromium`。浏览器测试会在本机 4182 端口启动独立的生产预览，检查模型加载和重试、四种玩法与同房切换、两人加入与同步、房主移交、横竖屏切换、多点触摸、穿环、错投重试、掉帧后的点灯回执、重复输入、手册存档和明信片下载。手动试玩时打开 `npm run preview` 打印的链接，观察派对船灯和旧故事的灯室与窗户。
+首次跑浏览器测试时安装一次 Chromium。Linux 缺少系统依赖时使用 `npx playwright install --with-deps --only-shell chromium`。浏览器测试会在本机 4182 端口启动独立的生产预览，检查模型加载和重试、触摸选角与刷新记忆、四种玩法与同房切换、两人加入与同步、房主移交、横竖屏切换、多点触摸、穿环、错投重试、掉帧后的点灯回执、重复输入、手册存档和明信片下载。手动试玩时打开 `npm run preview` 打印的链接，观察派对船灯和旧故事的灯室与窗户。
 
 修改服务器时另跑 `npm run build:host` 和 `npm run test:host`。修改自动更新程序时，用 Python 3.12 运行 `python3 -B -m unittest discover -s tests -p 'test_*.py'`，检查提交筛选、空房切换和失败回退。普通玩家无需安装 Python。
 
@@ -156,6 +158,15 @@ node assets/blender/pack.mjs
 ```sh
 blender -b assets/blender/party.blend --python-exit-code 1 -P assets/blender/export.py
 node assets/blender/pack.mjs party
+```
+
+轻松熊和鼻孔鸡按维护者提供的两张参考图制作，分别保存和导出，授权见[许可](#许可)。每个角色的身体、左右臂与脚都保留独立支点。轻松熊另有头部、坐垫与松饼、星光三个集合。修改后在大厅检查趴卧、挥手、皇冠和画笔的位置，再进房检查跑跳与合影。
+
+```sh
+blender -b assets/blender/rilakkuma.blend --python-exit-code 1 -P assets/blender/export.py
+node assets/blender/pack.mjs rilakkuma
+blender -b assets/blender/kiiroitori.blend --python-exit-code 1 -P assets/blender/export.py
+node assets/blender/pack.mjs kiiroitori
 ```
 
 ## 在独立服务器上运行
@@ -194,6 +205,8 @@ handle @island_party {
 
 两个站点各自完成构建，短时间内可能显示不同版本。对照 [Vercel 版本号](https://floating-island-postman.vercel.app/version.txt)、[腾讯云版本号](https://43.142.185.77/party/version.txt) 和 [主分支检查结果](https://github.com/lipeh1/floating-island-postman/actions/workflows/checks.yml) 即可确认进度。如果浏览器检查失败，腾讯云会保留旧版，Vercel 可能已经更新。改联机协议时要兼容上一版客户端。
 
+选角时，新页面在 `avatar` 中发送所选角色，`animal` 里保留旧房间认识的外观。尚未刷新的旧页面会把轻松熊显示为橘猫、把鼻孔鸡显示为豆芽鸡。双方刷新到新版后即可看到彼此的新角色。
+
 ### 核对线上版本
 
 在仓库根目录执行下面的命令。它只读取 GitHub 的 `main` 提交号、两个正式站点的版本号和腾讯云健康状态，无需登录，不会开房或触发部署。
@@ -218,4 +231,11 @@ npm run check:live
 
 ## 许可
 
-本项目代码、信件和原创资产统一采用 [MIT 许可](LICENSE)。第三方依赖沿用各自的许可证，生产输出中附有 [Three.js 许可声明](public/three-LICENSE.txt)。
+项目代码、信件和原创资产采用 [MIT 许可](LICENSE)。第三方依赖沿用各自的许可证，生产输出中附有 [Three.js 许可声明](public/three-LICENSE.txt)。
+
+以下两个角色分别授权。维护者已确认本项目有公开使用和分发许可。两只角色的形象、对应模型和截图中的角色形象均不适用 MIT 许可，复用前请确认自己的授权范围。
+
+| 角色 | 可编辑模型 | 网页模型 | 授权说明 |
+| --- | --- | --- | --- |
+| 轻松熊 | [rilakkuma.blend](assets/blender/rilakkuma.blend) | [rilakkuma.glb](public/models/rilakkuma.glb) | [轻松熊单独授权说明](public/models/rilakkuma-NOTICE.txt) |
+| 鼻孔鸡 | [kiiroitori.blend](assets/blender/kiiroitori.blend) | [kiiroitori.glb](public/models/kiiroitori.glb) | [鼻孔鸡单独授权说明](public/models/kiiroitori-NOTICE.txt) |

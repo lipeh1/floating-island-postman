@@ -7,6 +7,8 @@ import { createSite } from '../.local/host/server/site.js'
 import { publicLobby, sharedLobby } from '../.local/host/src/game/partySites.js'
 
 const site = createSite(fileURLToPath(new URL('../.local/host/dist/', import.meta.url)))
+const guests = ['rilakkuma', 'kiiroitori']
+const models = ['island', 'party', ...guests]
 let host
 before(async () => {
   site.listen(0, '127.0.0.1')
@@ -26,7 +28,12 @@ test('子目录页面、返回链接、资源和缓存都可用', async () => {
       assert.equal((await fetch(host + path, { method: 'HEAD' })).status, 200, path)
     }
   }
-  for (const name of ['island', 'party']) {
+  for (const name of guests) {
+    const res = await fetch(host + '/party/models/' + name + '-NOTICE.txt')
+    assert.equal(res.status, 200)
+    assert.match(await res.text(), /单独授权说明/)
+  }
+  for (const name of models) {
     const url = host + '/party/models/' + name + '.glb'
     const res = await fetch(url)
     assert.equal(res.headers.get('content-type'), 'model/gltf-binary')
@@ -38,7 +45,7 @@ test('子目录页面、返回链接、资源和缓存都可用', async () => {
 })
 
 test('模型预压缩可无损还原，不支持 Brotli 的浏览器获取原文件', async () => {
-  for (const name of ['party', 'island']) {
+  for (const name of models) {
     const url = host + '/party/models/' + name + '.glb'
     const plain = await fetch(url, { headers: { 'Accept-Encoding': 'gzip, br;q=0' } })
     assert.equal(plain.headers.get('content-encoding'), null)

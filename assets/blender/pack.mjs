@@ -6,8 +6,12 @@ import { writeFile } from 'node:fs/promises'
 
 const io = new NodeIO().registerExtensions([KHRMeshQuantization, KHRMaterialsSpecular])
 const name = process.argv[2] ?? 'island'
-if (!['island', 'party'].includes(name)) throw new Error('找不到模型 ' + name)
+const guests = new Map([['rilakkuma', 'Rilakkuma'], ['kiiroitori', 'Kiiroitori']])
+if (!['island', 'party'].includes(name) && !guests.has(name)) throw new Error('找不到模型 ' + name)
 const model = await io.read('.local/' + name + '.raw.glb')
+if (guests.has(name)) {
+  model.getRoot().getAsset().copyright = guests.get(name) + ' character and model excluded from MIT. See ' + name + '-NOTICE.txt.'
+}
 await model.transform(
   prune(), dedup(), weld(),
   quantize({ quantizePosition: 16, quantizeNormal: 8 }),

@@ -29,18 +29,24 @@ export function rescue(copy: Copy) {
       arrival = t
       actors.splice(0).forEach(a => root.remove(a.root))
       feet.forEach(foot => { foot.visible = false })
+      // 后排对准前排两人之间，避免宽耳朵和展开的翅膀遮住伙伴的脸。
+      const count = last.length
+      const front = count > 4 ? Math.ceil(count / 2) : count
+      const back = count - front
+      const spacing = front === 4 ? 1.94 : 2.28
       last.forEach((p, i) => {
         const a = makeActor(copy, p.animal)
-        const second = i >= 4
-        const cols = second ? last!.length - 4 : Math.min(last!.length, 4)
-        const x = ((i % 4) + .5 - cols / 2) * (last!.length > 4 ? 1.8 : 1.94) - (second ? .79 : 0)
-        const z = last!.length > 4 ? second ? -.64 : 1.37 : .891
+        const second = i >= front
+        const cols = second ? back : front
+        const offset = front === back ? (second ? -.32 : .18) : 0
+        const x = (i % front + .5 - cols / 2 + offset) * spacing
+        const z = back ? (second ? -.83 : 1.37) : .891
         const foot = feet[i]!
         foot.visible = true
         foot.position.set(x, .045, z)
         a.root.position.set(x, .04, z)
         a.root.rotation.y = -.07 * x
-        a.root.scale.setScalar(last!.length > 4 ? .88 : last!.length >= 4 ? 1.025 : 1.19)
+        a.root.scale.setScalar(back ? .88 : front === 4 ? 1.025 : 1.135)
         actors.push(a)
         root.add(a.root)
       })
@@ -50,13 +56,17 @@ export function rescue(copy: Copy) {
     ship.rotation.set(.07, -.35, Math.sin(t * 1.5) * .082)
     ship.scale.setScalar(.829)
     actors.forEach((a, i) => {
-      a.root.position.y = .039 + Math.max(0, Math.sin((t + i) * 4.9)) * .227
+      const jump = Math.max(0, Math.sin((t + i) * 4.9)) * (actors.length > 4 ? .134 : .227)
+      a.root.position.y = .039 + (reduced ? 0 : jump)
       a.pose(t + i, 0, true, false, false)
     })
     for (let i = 0; i < paper.count; i++) {
       const offset = i * 1.2642
-      temp.position.set(6.25 * Math.sin(offset) + .47 * Math.sin(t * 2 + i),
-        6.3 - ((elapsed * (1.156 + (i % 5) * .276) + i * 4.32) % 10), Math.cos(i * 7.4) * 3)
+      const x = 6.25 * Math.sin(offset)
+      // 中间的彩纸在队伍身后落下，定格合影时不会遮住五官。
+      const z = Math.abs(x) < 4.72 ? -2.4 + .35 * Math.cos(i * 7.4) : 3 * Math.cos(i * 7.4)
+      temp.position.set(x + .47 * Math.sin(t * 2 + i),
+        6.3 - ((elapsed * (1.156 + (i % 5) * .276) + i * 4.32) % 10), z)
       temp.rotation.set(i + 1.2 * t, i - 2.38 * t, offset + 1.725 * t)
       temp.updateMatrix()
       paper.setMatrixAt(i, temp.matrix)

@@ -4,14 +4,19 @@ import {
 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import type { Animal } from '../game/archipelago'
-import { partyModel } from '../content/party'
+import { guestModels, partyModel } from '../content/party'
 import { gamePath } from '../paths'
 
 export async function partyAssets() {
-  const response = await fetch(gamePath(partyModel), { signal: AbortSignal.timeout(22000) })
-  if (!response.ok) throw new Error('下载浮岛失败')
-  const gltf = await new GLTFLoader().parseAsync(await response.arrayBuffer(), gamePath('models/'))
-  const source = gltf.scene
+  const loader = new GLTFLoader()
+  const source = new Group()
+  const signal = AbortSignal.timeout(22000)
+  const models = await Promise.all([partyModel, ...Object.values(guestModels)].map(async path => {
+    const response = await fetch(gamePath(path), { signal })
+    if (!response.ok) throw new Error('下载派对模型失败')
+    return loader.parseAsync(await response.arrayBuffer(), gamePath('models/'))
+  }))
+  for (const model of models) source.add(model.scene)
   source.traverse(o => {
     o.castShadow = true
     o.receiveShadow = true
@@ -68,37 +73,68 @@ export function circle(r: number, color: string, border = .064) {
 
 export function makeActor(copy: Copy, animal: Animal) {
   const root = new Group()
-  const body = copy(animal)
+  const body = new Group()
+  const torso = copy(animal)
+  const head = animal === 'rilakkuma' ? copy('rilakkumaHead') : undefined
+  const bird = animal === 'kiiroitori'
+  body.add(torso)
+  if (head) body.add(head)
+  if (bird) {
+    torso.position.y = .818
+    torso.rotation.x = -.185
+  }
   root.add(body)
   const legs: Group[] = []
   const arms: Group[] = []
   for (const side of ['Left', 'Right']) {
     const d = side === 'Left' ? -1 : 1
     const leg = copy(animal + side + 'Foot')
-    leg.position.set(d * .197, .181, 0)
+    if (bird) leg.position.set(d * .312, .141, .304)
+    else leg.position.set(d * .197, .181, 0)
     legs.push(leg)
     const arm = copy(animal + side)
-    arm.position.set(d * .407, .685, 0)
+    if (bird) arm.position.set(d * .659, .827, .101)
+    else arm.position.set(d * .407, .685, 0)
     arms.push(arm)
     root.add(leg, arm)
   }
 
-  function pose(t: number, run: number, wave: boolean, air: boolean, carry: boolean, down = false) {
+  function pose(t: number, run: number, wave: boolean, air: boolean, carry: boolean, down = false, nap = 0) {
     const bounce = Math.abs(Math.sin(t * 10.4)) * run * .125
     const breath = Math.sin(t * 2.73)
     body.position.y = bounce + breath * .023
-    body.rotation.z = Math.sin(t * 10.4) * run * .075
+    body.rotation.z = Math.sin(t * 10.4) * run * (bird ? .118 : .075)
     body.rotation.x = air ? -.16 : run * .146
-    root.scale.y = down ? .51 : 1 + breath * .012 + (air ? .04 : 0)
+    root.scale.y = root.scale.x * (down ? .51 : 1 + breath * .012 + (air ? .04 : 0))
+    // 轻松熊在选角时趴下，头、身体与四肢绕各自的模型原点转动。
+    if (head) {
+      torso.position.set(.445 * nap, .54 + .133 * nap, -.323 * nap)
+      torso.rotation.set(1.31 * nap, -.94 * nap, 0, 'YXZ')
+      const tilt = wave ? .105 * Math.sin(t * 4.6) : breath * .024
+      head.position.set(-.174 * nap, 1.294 - .346 * nap, .232 * nap)
+      head.rotation.set(-.188 - .111 * nap, .015 * nap, tilt * (1 - nap) - .023 * nap, 'YXZ')
+    }
     for (let i = 0; i < 2; i++) {
       const k = i * 2 - 1
       const gait = k * Math.cos(t * 10.4) * run
       const leg = legs[i]!, arm = arms[i]!
-      leg.rotation.x = air ? k * .74 : gait * .82
-      leg.position.y = .181 + Math.max(0, gait) * .18
-      arm.position.y = .685 + body.position.y
+      leg.rotation.set(air ? k * .74 : gait * .82, 0, 0, 'YXZ')
+      leg.position.y = (bird ? .141 : .181) + Math.max(0, gait) * .18
+      arm.position.y = (bird ? .827 : .685) + body.position.y
       arm.rotation.x = carry ? -1.22 : -gait * .877
       arm.rotation.z = k * (carry ? 1.92 : air ? 1.04 : wave && i ? 1.96 + .32 * Math.sin(t * 9) : .08 + breath * .063)
+      if (bird && !carry) {
+        arm.rotation.z = k * (air || wave ? 1.29 + .44 * Math.sin(t * (air ? 19 : 12)) : .045 + breath * .037)
+      }
+      if (head) {
+        const standing = 1 - nap
+        leg.position.set(k * .197 * standing + (.743 + k * .122) * nap,
+          leg.position.y * standing + .539 * nap, (-.568 + k * .153) * nap)
+        leg.rotation.set(leg.rotation.x * standing + 1.349 * nap, -.89 * nap, 0, 'YXZ')
+        arm.position.set(k * .407 * standing + (-.168 + k * .263) * nap,
+          arm.position.y * standing + .528 * nap, .334 * nap)
+        arm.rotation.set(arm.rotation.x * standing - 1.46 * nap, 0, arm.rotation.z * standing - k * .106 * nap, 'YXZ')
+      }
     }
   }
   return { root, pose }

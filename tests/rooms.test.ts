@@ -3,7 +3,7 @@ import { once } from 'node:events'
 import { WebSocket } from 'ws'
 import { afterEach, expect, it } from 'vitest'
 import { attachParty } from '../server/rooms'
-import { codePattern, readCommand, type Packet } from '../src/game/partyProtocol'
+import { codePattern, readCommand, type Enter, type Packet } from '../src/game/partyProtocol'
 import type { Mode } from '../src/game/contests'
 
 const open: WebSocket[] = []
@@ -24,13 +24,14 @@ afterEach(async () => {
   await Promise.all(servers.splice(0).map(s => new Promise(resolve => s.close(resolve))))
 })
 
-async function connect(url: string, room = '', token?: string, mode?: Mode) {
+async function connect(url: string, room = '', token?: string, mode?: Mode,
+  look: Pick<Enter, 'animal' | 'avatar'> = { animal: 'chick' }) {
   const ws = new WebSocket(url)
   open.push(ws)
   const messages: Packet[] = []
   ws.on('message', event => messages.push(JSON.parse(event.toString())))
   await once(ws, 'open')
-  ws.send(JSON.stringify({ type: 'enter', name: '小鱼', animal: 'chick', room, token, mode }))
+  ws.send(JSON.stringify({ type: 'enter', name: '小鱼', ...look, room, token, mode }))
   await expect.poll(() => messages[0]).toBeDefined()
   const latest = () => messages.filter(p => p.type === 'state').at(-1)
   return { ws, welcome: messages[0]!, latest }
@@ -42,12 +43,36 @@ it('只解析合法昵称、角色和操作，客户端不能自报坐标、结�
   const profile = { type: 'enter', name: '小鱼', animal: 'chick' }
   for (const invalid of ['bad', null, { type: 'enter', room: '' }, { type: 'award' },
     { ...profile, room: '', mode: 'fake' }, { type: 'mode', mode: 'unknown' },
+    { ...profile, room: '', avatar: 'unknown' }, { ...profile, room: '', avatar: 'rilakkuma' },
     { ...profile, room: '', token: 'old-seat' }, { ...profile, room: 'ABCDEF', token: false },
     { type: 'input', input: { x: 10, z: 1 } }, { type: 'input', input: { x: 0, z: '0' } }]) {
     expect(readCommand(JSON.stringify(invalid))).toBeNull()
   }
   expect(readCommand('{"type":"input","input":{"x":0,"z":1,"hp":12,"score":99}}'))
     .not.toHaveProperty('input.hp')
+})
+
+it('新旧页面可同房，旧页面收到兼容外观，重连和开局保留两只新角色', async () => {
+  const url = await host()
+  const bear = { animal: 'cat', avatar: 'rilakkuma' } as const
+  const a = await connect(url, '', undefined, 'rescue', bear)
+  if (a.welcome.type !== 'welcome') throw Error()
+  const { room, token } = a.welcome
+  const b = await connect(url, room, undefined, undefined, { animal: 'chick', avatar: 'kiiroitori' })
+  const old = await connect(url, room)
+  const roster = (client: typeof a) => client.latest()?.game.players.map(p => p.animal)
+  const modern = ['rilakkuma', 'kiiroitori', 'chick']
+  await expect.poll(() => roster(a)).toEqual(modern)
+  await expect.poll(() => roster(b)).toEqual(modern)
+  await expect.poll(() => roster(old)).toEqual(['cat', 'chick', 'chick'])
+  expect(JSON.stringify(b.latest())).not.toContain(token)
+  const legacy = await connect(url, room, token)
+  await expect.poll(() => roster(legacy)).toEqual(['cat', 'chick', 'chick'])
+  const renewed = await connect(url, room, token, undefined, bear)
+  renewed.ws.send(JSON.stringify({ type: 'start' }))
+  await expect.poll(() => b.latest()?.game.phase).toBe('play')
+  expect(roster(b)).toEqual(modern)
+  expect(roster(renewed)).toEqual(modern)
 })
 
 it('建房选择玩法，只有候场房主能切换，接手房主也不能在对局中换玩法', async () => {

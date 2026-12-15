@@ -53,6 +53,41 @@ test('加载派对 GLB，键盘选角、改昵称、练习、退出并往返送�
   await expect(page.locator('#depart')).toBeVisible()
 })
 
+test('横屏触摸两只新伙伴，重试后加载真实模型，刷新保留选角并一起练习', async ({ browser }) => {
+  test.setTimeout(65000)
+  const page = await browser.newPage({
+    viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true, reducedMotion: 'reduce',
+  })
+  try {
+    await page.route('**/models/kiiroitori.glb', route => route.abort())
+    await page.goto('/')
+    await expect(page.locator('#loadText')).toContainText('没有载入')
+    await page.unroute('**/models/kiiroitori.glb')
+    const models = ['rilakkuma', 'kiiroitori'].map(name => page.waitForResponse('**/models/' + name + '.glb'))
+    await page.locator('#reload').tap()
+    await expect(page.locator('#create')).toBeVisible()
+    for (const model of await Promise.all(models)) {
+      expect((await model.body()).toString('ascii', 0, 4)).toBe('glTF')
+    }
+    // 直接触摸场景中的脸，避开下方的选角按钮。
+    await page.touchscreen.tap(626, 209)
+    await expect(page.locator('#animal')).toHaveText('鼻孔鸡')
+    await expect(page.locator('#myName')).toHaveText('啾啾')
+    await page.touchscreen.tap(486, 197)
+    await expect(page.locator('#animal')).toHaveText('轻松熊')
+    await page.setViewportSize({ width: 568, height: 320 })
+    await page.reload()
+    await expect(page.locator('#animal')).toHaveText('轻松熊')
+    await expect(page.locator('#animal')).toBeInViewport({ ratio: .99 })
+    await page.locator('#practice').tap()
+    await expect(page.locator('.nametag.self')).toHaveAttribute('data-animal', 'rilakkuma')
+    await expect(page.locator('.nametag:not(.self)')).toHaveAttribute('data-animal', 'kiiroitori')
+    await expect(page.locator('.nametag:not(.self) span')).toContainText('电脑')
+  } finally {
+    await page.close()
+  }
+})
+
 test('加载失败可重试，异常房间码停在可修正的输入框', async ({ page }) => {
   await page.route('**/models/party.glb', route => route.abort())
   await page.goto('/')
@@ -74,16 +109,24 @@ test('独立浏览器加入邀请，同步移动、跳跃、表情和开局，�
   const remote = observe(b)
   try {
     await page.goto('/')
+    await expect(page.locator('#create')).toBeVisible()
+    await page.keyboard.press('ArrowLeft')
+    await page.keyboard.press('ArrowLeft')
+    await expect(page.locator('#animal')).toHaveText('轻松熊')
     await page.locator('#create').click()
     await expect(page.locator('#start')).toBeVisible()
     const code = await page.locator('#code').innerText()
     expect(code).toMatch(/^[A-HJ-NP-Z2-9]{6}$/)
     await b.goto(page.url())
-    await b.locator('#next').tap()
+    await b.locator('#previous').tap()
+    await expect(b.locator('#animal')).toHaveText('鼻孔鸡')
     await expect(b.locator('#create')).toContainText(code)
     await b.locator('#create').tap()
     await expect(b.locator('#guest')).toBeVisible()
     await expect(page.locator('#crewCount')).toHaveText('2 / 8')
+    await expect.poll(() => remote.state()?.players.map(p => p.animal)).toEqual(['rilakkuma', 'kiiroitori'])
+    await expect(page.locator('.nametag:not(.self)')).toHaveAttribute('data-animal', 'kiiroitori')
+    await expect(b.locator('.nametag:not(.self)')).toHaveAttribute('data-animal', 'rilakkuma')
     await expect(b.locator('#start')).toBeHidden()
     await b.locator('#emote').tap()
     await b.getByRole('button', { name: /爱心/ }).tap()

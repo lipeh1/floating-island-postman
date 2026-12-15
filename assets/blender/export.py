@@ -6,6 +6,7 @@ from mathutils import Vector
 
 root = Path(bpy.data.filepath).resolve().parents[2]
 name = Path(bpy.data.filepath).stem
+vertex_paper = name in ('party', 'rilakkuma', 'kiiroitori')
 target = root / '.local' / (name + '.raw.glb')
 target.parent.mkdir(parents=True, exist_ok=True)
 scene = bpy.context.scene
@@ -42,7 +43,7 @@ for group in scene.collection.children:
         bpy.data.objects[group.name].name = 'part_' + group.name
     mesh = bpy.data.meshes.new(group.name)
     mesh.from_pydata(vertices, [], faces)
-    if name == "party":
+    if vertex_paper:
         # 派对里有许多重复的地块和角色，导出时把面色烘到顶点，减少绘制次数。
         mesh.materials.append(paper)
         colors = mesh.color_attributes.new(name="Color", type="BYTE_COLOR", domain="CORNER")
@@ -66,5 +67,5 @@ bpy.ops.export_scene.gltf(
     filepath=str(target), export_format='GLB', use_selection=True,
     export_cameras=False, export_lights=False, export_animations=False,
     export_texcoords=False, export_skins=False, export_morph=False,
-    export_yup=True, export_vertex_color='ACTIVE' if name == 'party' else 'MATERIAL',
+    export_yup=True, export_vertex_color='ACTIVE' if vertex_paper else 'MATERIAL',
 )

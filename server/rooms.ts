@@ -5,7 +5,7 @@ import type { Duplex } from 'node:stream'
 import { WebSocket, WebSocketServer } from 'ws'
 import { STEP } from '../src/game/archipelago.js'
 import { advance, chooseMode, lobby, release, seat, startRound, type Input, type World } from '../src/game/party.js'
-import { alphabet, readCommand, type Enter, type Packet } from '../src/game/partyProtocol.js'
+import { alphabet, classicAnimal, readCommand, type Enter, type Packet } from '../src/game/partyProtocol.js'
 import { roomOriginAllowed } from '../src/game/partySites.js'
 
 const GRACE = 20_000
@@ -14,6 +14,7 @@ const MAX_ROOMS = 64
 
 interface Member {
   id: number
+  classic: boolean
   socket?: WebSocket
   token: string
   until: number
@@ -36,10 +37,16 @@ function send(ws: WebSocket, packet: Packet) {
 
 function broadcast(room: Room) {
   const packet: Packet = { type: 'state', host: room.host, game: room.game }
-  const json = JSON.stringify(packet, (_, v) => typeof v === 'number' ? Math.round(v * 1000) / 1000 : v)
+  // 兼容未刷新的旧页面。仅在需要时生成一份旧版快照，不改房间里的角色。
+  const serialize = (classic: boolean) => JSON.stringify(packet, (key, value) => {
+    if (classic && key === 'animal') return classicAnimal(value)
+    return typeof value === 'number' ? Math.round(value * 1000) / 1000 : value
+  })
+  let full: string | undefined, fallback: string | undefined
   for (const m of room.members) {
     const ws = m.socket
-    if (ws?.readyState === WebSocket.OPEN && ws.bufferedAmount < 64 * 1024) ws.send(json)
+    if (ws?.readyState !== WebSocket.OPEN || ws.bufferedAmount >= 64 * 1024) continue
+    ws.send(m.classic ? (fallback ??= serialize(true)) : (full ??= serialize(false)))
   }
   room.published = performance.now()
 }
@@ -140,11 +147,13 @@ export function attachParty(server: UpgradeServer, path = '/api/party') {
         rooms.set(code, room)
       }
       cleanup(room, now)
+      const classic = cmd.avatar === undefined && classicAnimal(cmd.animal) === cmd.animal
       let member = room.members.find(m => m.token === cmd.token)
       if (cmd.token && !member) return refuse('expired')
       if (member) {
         const oldSocket = member.socket
         member.socket = ws
+        member.classic = classic
         oldSocket?.close(4001)
         room.game.players.find(p => p.id === member!.id)!.online = true
       } else {
@@ -154,9 +163,9 @@ export function attachParty(server: UpgradeServer, path = '/api/party') {
         while (room.game.players.some(p => p.name === name)) {
           name = Array.from(base).slice(0, 7).join('') + ++suffix
         }
-        const player = seat(room.game, name, cmd.animal)
+        const player = seat(room.game, name, cmd.avatar ?? cmd.animal)
         if (!player) return refuse('full')
-        member = { id: player.id, token: randomBytes(18).toString('hex'), socket: ws, until: 0,
+        member = { id: player.id, classic, token: randomBytes(18).toString('hex'), socket: ws, until: 0,
           input: { x: 0, z: 0 }, inputAt: now }
         room.members.push(member)
       }

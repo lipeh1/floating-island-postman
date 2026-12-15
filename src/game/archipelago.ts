@@ -1,4 +1,4 @@
-export const animals = ['penguin', 'bunny', 'chick', 'cat'] as const
+export const animals = ['penguin', 'bunny', 'chick', 'cat', 'rilakkuma', 'kiiroitori'] as const
 export type Animal = typeof animals[number]
 export const emotes = ['heart', 'laugh', 'help', 'wave'] as const
 export type Emote = typeof emotes[number]

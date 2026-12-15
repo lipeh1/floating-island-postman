@@ -2,11 +2,17 @@ import { STEP, type Animal, type Emote, type EventName } from '../game/archipela
 import { gateCount, roundSeconds, type Mode } from '../game/contests'
 
 export const partyModel = '/models/party.glb'
-export const companions: Record<Animal, { label: string, name: string }> = {
+export const guestModels = {
+  rilakkuma: '/models/rilakkuma.glb',
+  kiiroitori: '/models/kiiroitori.glb',
+} as const
+export const companions: Record<Animal, { label: string, name: string, partner?: Animal }> = {
   penguin: { label: '船长企鹅', name: '小海盐' },
   bunny: { label: '花耳兔', name: '桃桃' },
   chick: { label: '豆芽鸡', name: '芽芽' },
   cat: { label: '围巾橘猫', name: '橘子' },
+  rilakkuma: { label: '轻松熊', name: '松饼', partner: 'kiiroitori' },
+  kiiroitori: { label: '鼻孔鸡', name: '啾啾', partner: 'rilakkuma' },
 }
 
 export const notices: Record<EventName, { name: string, tip: string }> = {

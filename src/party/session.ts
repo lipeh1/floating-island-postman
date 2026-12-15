@@ -1,6 +1,6 @@
 import { animals, STEP, weatherAt, type Animal } from '../game/archipelago'
 import { advance, botInput, idle, lobby, move, seat, startRound, type Input, type Player, type World } from '../game/party'
-import type { Command, Packet } from '../game/partyProtocol'
+import { classicAnimal, type Command, type Packet } from '../game/partyProtocol'
 import type { Mode } from '../game/contests'
 import { companions } from '../content/party'
 import { roomService } from '../game/partySites'
@@ -22,8 +22,11 @@ export function practice(profile: Profile): Session {
   const game = lobby(profile.mode)
   const player = seat(game, profile.name, profile.animal)!
   const bots = game.mode === 'rescue' ? 1 : 3
-  for (let i = 1; i <= bots; i++) {
-    const other = animals[(animals.indexOf(profile.animal) + i) % animals.length]!
+  const first = animals.indexOf(profile.animal)
+  const roster = [...animals.slice(first + 1), ...animals.slice(0, first)]
+  const partner = companions[profile.animal].partner
+  const others = partner ? [partner, ...roster.filter(a => a !== partner)] : roster
+  for (const other of others.slice(0, bots)) {
     seat(game, companions[other].name, other, true)
   }
   let lag = 0
@@ -114,6 +117,8 @@ export function online(profile: Profile, code: string, hooks: Connection) {
   function sync(game: World, host: number) {
     const p = game.players.find(p => p.id === id)
     if (!p) return
+    // 老房间只回传兼容外观，本机仍展示自己选中的角色。
+    if (p.animal === classicAnimal(profile.animal)) p.animal = profile.animal
     if (!session) {
       session = { code, host, me: id, game, local: { ...p }, update, start: () => send({ type: 'start' }),
         choose: mode => send({ type: 'mode', mode }), close }
@@ -144,7 +149,8 @@ export function online(profile: Profile, code: string, hooks: Connection) {
     }, 8000)
     ws.addEventListener('open', () => {
       if (stopped || joining !== ws) return ws.close()
-      ws.send(JSON.stringify({ type: 'enter', ...profile, room: code, token }))
+      ws.send(JSON.stringify({ type: 'enter', ...profile, room: code, token,
+        animal: classicAnimal(profile.animal), avatar: profile.animal } satisfies Command))
     })
     ws.addEventListener('message', event => {
       if (stopped || (joining !== ws && socket !== ws)) return

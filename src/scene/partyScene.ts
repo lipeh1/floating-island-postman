@@ -12,10 +12,12 @@ import { partySky } from './partySky'
 import { rescue } from './rescue'
 
 const marks = [
-  { x: -.355, z: 1.23, angle: -.101, scale: 1.47 },
-  { x: -2.47, z: .27, angle: .325, scale: 1.02 },
-  { x: 3.359, z: -.034, angle: -.436, scale: .856 },
-  { x: 1.831, z: .563, angle: -.267, scale: 1.069 },
+  { x: -.48, z: 1.3, angle: -.086, scale: 1.44, spread: 0 },
+  { x: -3.64, z: -.38, angle: .34, scale: .87, spread: -.11 },
+  { x: 3.91, z: -.58, angle: -.34, scale: .79, spread: .03 },
+  { x: 2.655, z: .12, angle: -.3, scale: .815, spread: .138 },
+  { x: -2.31, z: .52, angle: .26, scale: .885, spread: -.225 },
+  { x: 1.355, z: .78, angle: -.24, scale: .86, spread: .32 },
 ]
 
 function cast(copy: Copy) {
@@ -24,10 +26,15 @@ function cast(copy: Copy) {
   const pail = copy('InkPail')
   const ring = copy('SunGate')
   root.add(crown, pail, ring)
+  const picnic = copy('rilakkumaPicnic')
+  const glints = [copy('rilakkumaGleam'), copy('rilakkumaGleam')]
+  glints[0]!.position.set(.875, 1.415, .14)
+  glints[1]!.position.set(-.66, 1.79, 0)
+  picnic.add(...glints)
   crown.scale.setScalar(.86)
   crown.rotation.set(-.17, .04, -.14)
-  pail.scale.setScalar(.75)
-  pail.position.set(-1.76, .02, 1.44)
+  pail.scale.setScalar(.61)
+  pail.position.set(-1.79, .025, 2.07)
   ring.scale.setScalar(1.34)
   ring.position.set(-.36, 1.65, .23)
   ring.rotation.x = -.18
@@ -37,6 +44,7 @@ function cast(copy: Copy) {
     const spot = shadow(1.84, 1.23, .52)
     spot.position.y = .041
     holder.add(spot, actor.root)
+    if (animal === 'rilakkuma') holder.add(picnic)
     root.add(holder)
     return { ...actor, holder, animal, index: i }
   })
@@ -44,6 +52,7 @@ function cast(copy: Copy) {
   const pointer = new Vector2()
   let chosen: Animal = animals[0]
   let changed = -100
+  let rest = 0
   function pick(camera: OrthographicCamera, x: number, y: number) {
     const point = localPoint(x, y)
     pointer.set(point.x * 2 / viewport.width - 1, 1 - point.y * 2 / viewport.height)
@@ -56,7 +65,7 @@ function cast(copy: Copy) {
     crown.visible = mode === 'crown'
     pail.visible = mode === 'paint'
     ring.visible = mode === 'race'
-    crown.position.set(-.36, (selected === 'bunny' ? 3.19 : 2.65) + .053 * Math.sin(t * 2.5), 1.23)
+    const crownHeight = selected === 'bunny' ? 3.19 : selected === 'kiiroitori' ? 2.38 : 2.65
     pail.rotation.y = -.2 + Math.sin(t * 1.6) * .16
     if (chosen !== selected) {
       const first = actors.find(p => p.animal === chosen)!
@@ -65,21 +74,37 @@ function cast(copy: Copy) {
       next.index = 0
       chosen = selected
       changed = t
+      rest = 0
     }
+    const lounge = selected === 'rilakkuma' && mode === 'rescue'
+    if (reduced) rest = lounge ? 1 : 0
+    else if (lounge && t - changed > .32) rest = Math.min(1, rest + dt * 1.82)
+    else rest = Math.max(0, rest - dt * 3.4)
+    const nap = MathUtils.smootherstep(rest, 0, 1)
+    const spread = selected === 'kiiroitori' ? .49 : nap
+    picnic.visible = nap > 0
+    picnic.scale.setScalar(nap)
+    glints.forEach((star, i) => {
+      star.scale.setScalar((i ? .68 : 1) * (1 + .16 * Math.sin(t * 3.5 + i * 3)))
+      star.rotation.z = .12 * Math.sin(t * 2 + i)
+    })
     for (const { animal, holder, index, pose } of actors) {
       const mark = marks[index]!
       const main = index === 0
       const phase = (t + index * 2.3) % 7
       const jump = !reduced && main && t - changed < .48 ? .32 * Math.sin((t - changed) / .48 * Math.PI) : 0
-      const s = mark.scale * (animal === 'bunny' ? .917 : 1)
+      const size = animal === 'bunny' ? .917 : animal === 'kiiroitori' ? (main ? .96 : .87) : 1
+      const s = mark.scale * size + (main ? .17 * nap : 0)
       const k = reduced || !holder.userData.placed ? 1 : 1 - Math.exp(-dt * 13)
-      holder.position.x = MathUtils.lerp(holder.position.x, mark.x, k)
+      holder.position.x = MathUtils.lerp(holder.position.x, mark.x + mark.spread * spread, k)
       holder.position.z = MathUtils.lerp(holder.position.z, mark.z, k)
       holder.position.y = jump + .011
       holder.scale.setScalar(MathUtils.lerp(holder.scale.x, s, k))
       holder.rotation.y = mark.angle + (reduced ? 0 : Math.sin(t * 1.19 + index) * .115)
+      if (main) crown.position.set(mark.x, crownHeight + jump + .053 * Math.sin(t * 2.5), mark.z)
       holder.userData.placed = true
-      pose(reduced ? .13 : t + index, 0, !reduced && (main ? phase < 2 : phase < .99), jump > .03, false)
+      pose(reduced ? .13 : t + index, 0, !reduced && (main ? phase < 2 : phase < .99), jump > .03,
+        false, false, main ? nap : 0)
     }
     root.rotation.y = reduced ? 0 : Math.sin(t * .29) * .056
     root.position.y = reduced ? 0 : Math.sin(t * .8) * .068
@@ -210,7 +235,7 @@ export async function createPartyScene({ canvas, day, night, labels, lost }: Vie
     sun.color.setRGB(1 - dark * .576, .88 - dark * .431, .645 + dark * .355)
     fog.color.copy(dayHue).lerp(nightHue, dark)
     sky.update(t, camera, home || winner, dark)
-    if (dirty || home !== lastHome || now - shadowTime > (home ? 84 : 48)) {
+    if (dirty || home !== lastHome || (reduced.matches && home) || now - shadowTime > (home ? 84 : 48)) {
       renderer.shadowMap.needsUpdate = true
       shadowTime = now
     }

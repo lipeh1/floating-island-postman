@@ -38,12 +38,25 @@ it('真实模型保留两只邮箱、纸飞机和独立灯光材质', async () =
 
 it('派对模型包含独立灯室、手脚、岛屿和事件道具，所有部件保留面色', async () => {
   const { animals } = await import('../src/game/archipelago')
-  const { partyModel } = await import('../src/content/party')
+  const { partyModel, companions, guestModels } = await import('../src/content/party')
   const io = new NodeIO().registerExtensions([KHRMeshQuantization, KHRMaterialsSpecular])
   const root = (await io.read('public' + partyModel)).getRoot()
   const meshes = root.listNodes().filter(n => n.getMesh())
+  expect(Object.keys(companions)).toEqual(animals)
+  for (const [id, path] of Object.entries(guestModels)) {
+    const guest = (await io.read('public' + path)).getRoot()
+    const parts = guest.listNodes().filter(n => n.getMesh())
+    expect(parts.length).toBeGreaterThanOrEqual(5)
+    expect(parts.every(node => node.getName().startsWith(id))).toBe(true)
+    expect(guest.getAsset().copyright).toContain(id + '-NOTICE.txt')
+    expect(await readFile('public/models/' + id + '-NOTICE.txt', 'utf8')).toContain('MIT')
+    expect((await readFile('assets/blender/' + id + '.blend')).length).toBeGreaterThan(10000)
+    meshes.push(...parts)
+  }
+  expect(new Set(meshes.map(n => n.getName())).size).toBe(meshes.length)
   expect(meshes.map(n => n.getName())).toEqual(expect.arrayContaining([
     ...animals.flatMap(a => ['', 'Left', 'Right', 'LeftFoot', 'RightFoot'].map(part => a + part)),
+    'rilakkumaHead', 'rilakkumaPicnic', 'rilakkumaGleam',
     'Meadow', 'Beacon', 'Lantern', 'Tile0', 'Tile1', 'Tile2', 'Outcrop', 'Anchor', 'Crate',
     'Spark', 'Heart', 'Bolt', 'Cog', 'Twister', 'Drop', 'Ferry', 'Gull', 'Balloon', 'Wick', 'Sconce', 'Lifeboat',
     'Crown', 'SunGate', 'SkyGate', 'InkPail', 'WindPad', 'RaceFlag',
