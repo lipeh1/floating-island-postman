@@ -14,6 +14,61 @@ function begin(mode: Mode) {
 }
 
 describe('皇冠追逐', () => {
+  it.each([false, true])('同一帧按下护冠和冲刺时，先结算护冠，反向排列 %s', reverse => {
+    const { world, one, two } = begin('crown')
+    world.time = 8
+    world.contest.owner = two.id
+    Object.assign(one, { x: -.9, z: 0 })
+    Object.assign(two, { x: 0, z: 0 })
+    if (reverse) world.players.reverse()
+    advance(world, new Map([
+      [one.id, { x: 1, z: 0, dash: true }],
+      [two.id, { ...idle, use: true }],
+    ]))
+    expect(world.contest.owner).toBe(two.id)
+    expect(two.shield).toBeCloseTo(world.time + 1.35)
+    expect(two.nextSkill).toBeCloseTo(world.time + 8)
+    expect(two.boost).toBeLessThan(world.time)
+    expect([one.score, two.score]).toEqual([0, 1])
+  })
+
+  it.each([false, true])('两人同时撞向持冠者，由移动后距离更近者夺冠，反向排列 %s', reverse => {
+    const { world, one, two } = begin('crown')
+    const three = seat(world, '小猫', 'cat')!
+    world.time = 8
+    world.contest.owner = two.id
+    Object.assign(one, { x: -1.2, z: 0 })
+    Object.assign(two, { x: 0, z: 0 })
+    Object.assign(three, { x: .85, z: 0 })
+    if (reverse) world.players.reverse()
+    advance(world, new Map([
+      [one.id, { x: 1, z: 0, dash: true }],
+      [three.id, { x: -1, z: 0, dash: true }],
+    ]))
+    expect(world.contest.owner).toBe(three.id)
+    expect([one.score, two.score, three.score]).toEqual([0, 0, 1])
+    expect(two.x).toBeCloseTo(-.57)
+    expect(three.dash).toBe(world.time)
+    expect(one.dash).toBeGreaterThan(world.time)
+  })
+
+  it('等距争冠时保持原归属，双方冲刺方向不改变结果', () => {
+    const { world, one, two } = begin('crown')
+    const three = seat(world, '小猫', 'cat')!
+    world.time = 8
+    world.contest.owner = two.id
+    Object.assign(one, { x: -1, z: 0 })
+    Object.assign(two, { x: 0, z: 0 })
+    Object.assign(three, { x: 1, z: 0 })
+    advance(world, new Map([
+      [one.id, { x: 1, z: 0, dash: true }],
+      [three.id, { x: -1, z: 0, dash: true }],
+    ]))
+    expect(world.contest.owner).toBe(two.id)
+    expect(two.x).toBe(0)
+    expect(two.score).toBe(1)
+  })
+
   it('碰到皇冠后开始累计，冲刺不能穿透护盾，保护结束才能抢冠', () => {
     const { world, one, two } = begin('crown')
     Object.assign(one, hexes[9])

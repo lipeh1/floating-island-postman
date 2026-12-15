@@ -379,13 +379,32 @@ function updateWeather(world: World, w: Weather, previous: Weather, random: () =
   }
 }
 
-function bump(world: World, striker: Player, w: Weather) {
-  for (const p of world.players) {
-    // 冲向人群抢冠时，其他追赶者不会先把冲刺消耗掉。
-    if (world.contest.owner && world.contest.owner !== striker.id && p.id !== world.contest.owner) continue
-    if (!p.hp || !p.online || p === striker || p.hook >= 0 || distance(p, striker) > .97 ||
-      Math.abs(p.y - striker.y) > .94 || p.shield > world.time || p.dash > world.time) continue
-    if (world.contest.owner === p.id) grantCrown(world, striker)
+function resolveBumps(world: World, w: Weather) {
+  const { owner } = world.contest
+  const hits = new Map<Player, { striker: Player | null, range: number }>()
+  for (const striker of world.players) {
+    if (!striker.online || !striker.hp || striker.hook >= 0 || striker.dash <= world.time) continue
+    // 所有人移动后再选择最近的目标。追冠者只撞持冠者，其他人不消耗冲刺。
+    let target: Player | undefined
+    let range = .97
+    for (const p of world.players) {
+      if (owner && owner !== striker.id && p.id !== owner) continue
+      if (!p.hp || !p.online || p === striker || p.hook >= 0 || Math.abs(p.y - striker.y) > .94 ||
+        p.shield > world.time || p.dash > world.time) continue
+      const d = distance(p, striker)
+      if (d > range || (d === range && target && target.id < p.id)) continue
+      target = p
+      range = d
+    }
+    if (!target) continue
+    const hit = hits.get(target)
+    if (!hit || range < hit.range) hits.set(target, { striker, range })
+    else if (range === hit.range) hit.striker = null
+  }
+  // 同一对象每步只承受一次撞击。等距争夺抵消，保留原有归属。
+  for (const [p, { striker }] of hits) {
+    if (!striker) continue
+    if (owner === p.id) grantCrown(world, striker)
     const next = { x: p.x + Math.sin(striker.yaw) * .57, z: p.z + Math.cos(striker.yaw) * .57 }
     if (ground(world, next, w) < p.y + .25) {
       p.x = next.x
@@ -393,7 +412,6 @@ function bump(world: World, striker: Player, w: Weather) {
       p.vy = 3
     }
     striker.dash = world.time
-    break
   }
 }
 
@@ -404,7 +422,7 @@ export function advance(world: World, inputs: Map<number, Input>, random = Math.
   if (world.time < 0) return
   const w = weatherAt(world)
   updateWeather(world, w, previous, random)
-  const runners: Player[] = []
+  // 同一步先按原有身份激活技能，再统一移动、碰撞和计分。
   for (const p of world.players) {
     if (!p.online) continue
     // 接星人已站在金圈里时，当步结算，短暂保留轨迹供各端播放。
@@ -414,13 +432,17 @@ export function advance(world: World, inputs: Map<number, Input>, random = Math.
       p.emote = input.emote
       p.emoteEnd = world.time + 2.3
     }
+    if (p.hp && input.use) use(world, p, w)
+  }
+  for (const p of world.players) move(world, p, inputs.get(p.id) ?? idle, w)
+  resolveBumps(world, w)
+  const runners: Player[] = []
+  for (const p of world.players) {
+    if (!p.online) continue
     if (!p.hp) {
       p.y = ground(world, p, w)
       continue
     }
-    if (input.use) use(world, p, w)
-    move(world, p, input, w)
-    if (p.dash > world.time) bump(world, p, w)
     if (p.y < w.water - .05 && w.water > 0 && world.time >= p.shield) p.wet += STEP
     else p.wet = Math.max(0, p.wet - STEP * 1.5)
     if (p.y < -1.45 || p.wet >= WET_LIMIT) hurt(world, p)
