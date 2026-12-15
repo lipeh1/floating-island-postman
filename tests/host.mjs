@@ -1,6 +1,9 @@
 import { after, before, test } from 'node:test'
 import { once } from 'node:events'
 import { fileURLToPath } from 'node:url'
+import { cp, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import assert from 'node:assert/strict'
 import { WebSocket } from 'ws'
 import { createSite } from '../.local/host/server/site.js'
@@ -16,6 +19,38 @@ before(async () => {
   host = 'http://127.0.0.1:' + site.address().port
 })
 after(() => site.close())
+
+test('独立站拒绝缺件和内容损坏的缓存，运行中资源消失会撤销就绪状态', async t => {
+  const dir = await mkdtemp(join(tmpdir(), 'island-host-test-'))
+  t.after(() => rm(dir, { recursive: true, force: true }))
+  const app = join(dir, 'app')
+  await cp(fileURLToPath(new URL('../.local/host/', import.meta.url)), app, { recursive: true })
+  const dist = join(app, 'dist')
+  const home = await readFile(join(dist, 'index.html'), 'utf8')
+  const bundle = home.match(/src="\/party\/(assets\/[^"]+\.js)"/)[1]
+  for (const name of ['models/kiiroitori.glb', 'models/rilakkuma-NOTICE.txt', bundle]) {
+    const path = join(dist, name)
+    await rename(path, join(dir, 'stored'))
+    assert.throws(() => createSite(dist), /构建/)
+    await rename(join(dir, 'stored'), path)
+  }
+  const file = join(dist, 'models/rilakkuma.glb.br')
+  const bytes = await readFile(file)
+  await writeFile(file, Buffer.alloc(bytes.length))
+  assert.throws(() => createSite(dist), /构建/)
+  await writeFile(file, bytes)
+  const server = createSite(dist)
+  server.listen(0, '127.0.0.1')
+  await once(server, 'listening')
+  try {
+    const url = 'http://127.0.0.1:' + server.address().port + '/party/healthz'
+    assert.equal((await fetch(url)).status, 200)
+    await rename(join(dist, bundle), join(dir, 'stored'))
+    assert.equal((await fetch(url)).status, 503)
+  } finally {
+    server.close()
+  }
+})
 
 test('子目录页面、返回链接、资源和缓存都可用', async () => {
   for (const route of ['/party/', '/party/postman/']) {

@@ -2,6 +2,7 @@ import { createServer } from 'node:http'
 import { createReadStream, readdirSync, statSync } from 'node:fs'
 import { extname, join } from 'node:path'
 import { attachParty } from './rooms.js'
+import { verifyRuntime } from './runtime.js'
 
 const types: Record<string, string> = {
   '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8',
@@ -25,6 +26,7 @@ function acceptsBrotli(header = '') {
 type Asset = NonNullable<ReturnType<typeof describe>>
 
 export function createSite(root: string, base = '/party/') {
+  verifyRuntime(join(root, '..'))
   const files = new Map<string, { raw: Asset, mime: string, br?: Asset }>()
   // 只公开构建目录里的已知文件，请求路径不直接拼接到文件系统。
   function scan(folder: string, prefix: string) {
@@ -42,6 +44,7 @@ export function createSite(root: string, base = '/party/') {
   }
   scan(root, base)
   if (!files.has(base) || !files.has(base + 'postman/')) throw Error('请先构建派对和邮差页面')
+  const assets = [...new Set(files.values())].flatMap(f => f.br ? [f.raw, f.br] : [f.raw])
   const endpoint = base + 'api/party'
   const server = createServer((req, res) => {
     const raw = req.url ?? ''
@@ -64,7 +67,10 @@ export function createSite(root: string, base = '/party/') {
       return
     }
     if (path === base + 'healthz') {
-      res.writeHead(200, { 'Content-Type': 'text/plain', 'Cache-Control': 'no-store' }).end('ok')
+      // 启动时已经逐文件核验内容。运行中只核对文件元数据，避免在请求内重复读取模型。
+      const ready = assets.every(asset => describe(asset.path)?.tag === asset.tag)
+      res.writeHead(ready ? 200 : 503, { 'Content-Type': 'text/plain', 'Cache-Control': 'no-store' })
+        .end(ready ? 'ok' : 'unavailable')
       return
     }
     if (path === endpoint) {

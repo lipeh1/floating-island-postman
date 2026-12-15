@@ -139,7 +139,9 @@ npm run preview
 
 首次跑浏览器测试时安装一次 Chromium。Linux 缺少系统依赖时使用 `npx playwright install --with-deps --only-shell chromium`。浏览器测试会在本机 4182 端口启动独立的生产预览，检查模型加载和重试、触摸选角与刷新记忆、四种玩法与同房切换、两人加入与同步、房主移交、横竖屏切换、多点触摸、穿环、错投重试、掉帧后的点灯回执、重复输入、手册存档和明信片下载。手动试玩时打开 `npm run preview` 打印的链接，观察派对船灯和旧故事的灯室与窗户。
 
-修改服务器时另跑 `npm run build:host` 和 `npm run test:host`。修改自动更新程序时，用 Python 3.12 运行 `python3 -B -m unittest discover -s tests -p 'test_*.py'`，检查提交筛选、空房切换和失败回退。普通玩家无需安装 Python。
+修改服务器时另跑 `npm run build:host` 和 `npm run test:host`。独立站把文件的 SHA-256 校验值写到 `.local/host/runtime.json`，复制部署包时保留这份清单。CI 会用发布程序检查真实构建包和提交号。缺文件、内容损坏或版本不符时，缓存不能用于发布。站点启动时会再次核对清单，运行中静态资源丢失会让 `/party/healthz` 返回 503。
+
+修改自动更新程序时，用 Python 3.12 运行 `python3 -B -m unittest discover -s tests -p 'test_*.py'`，检查提交筛选、缓存损坏、空房切换和失败回退。普通玩家无需安装 Python。
 
 ## 目录与美术
 

@@ -1,3 +1,4 @@
+import hashlib
 import io
 import json
 import tarfile
@@ -81,6 +82,52 @@ class ReleaseTest(unittest.TestCase):
                 else:
                     with self.assertRaises(RuntimeError):
                         sync.unpack(archive, dest, REPO, REV)
+
+    def test_runtime_checks_manifest_and_asset_contents(self):
+        app = self.root / "app"
+        names = {*sync.RUNTIME, "dist/assets/game.js", "dist/version.txt",
+                 "dist/models/kiiroitori.glb", "dist/models/rilakkuma-NOTICE.txt"}
+        manifest = {}
+        for name in names:
+            file = app / name
+            file.parent.mkdir(parents=True, exist_ok=True)
+            data = (REV if name == "dist/version.txt" else name).encode()
+            file.write_bytes(data)
+            manifest[name] = hashlib.sha256(data).hexdigest()
+        index = app / "runtime.json"
+        index.write_text(json.dumps(manifest))
+        sync.validate(app, REV)
+        for name in ("dist/models/kiiroitori.glb", "dist/models/rilakkuma-NOTICE.txt", "dist/assets/game.js"):
+            with self.subTest(name=name):
+                file = app / name
+                file.unlink()
+                with self.assertRaises(RuntimeError):
+                    sync.validate(app, REV)
+                file.write_bytes(b"x" * len(name))
+                with self.assertRaises(RuntimeError):
+                    sync.validate(app, REV)
+                file.write_bytes(name.encode())
+        index.write_text("{}")
+        with self.assertRaises(RuntimeError):
+            sync.validate(app, REV)
+
+    def test_missing_cache_files_trigger_rebuild_without_moving_active_release(self):
+        releases = self.root / "releases"
+        target = releases / REV
+        (target / "app").mkdir(parents=True)
+        with patch.object(sync, "RELEASES", releases), patch.object(sync, "fetch", side_effect=RuntimeError("offline")) as fetch:
+            self.job.active.return_value = REV
+            with self.assertRaisesRegex(RuntimeError, "当前运行版本"):
+                sync.Publisher.build(self.job, REV)
+            self.assertTrue(target.exists())
+            fetch.assert_not_called()
+            self.job.active.return_value = OLD
+            with self.assertRaisesRegex(RuntimeError, "offline"):
+                sync.Publisher.build(self.job, REV)
+            self.assertFalse(target.exists())
+            self.assertEqual(len(list(releases.glob("invalid-*"))), 1)
+            fetch.assert_called_once()
+            self.job.start.assert_not_called()
 
     def test_no_build_for_current_or_failed_commits(self):
         for candidate in [None, OLD]:

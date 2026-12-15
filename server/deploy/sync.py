@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 from pathlib import Path, PurePosixPath
@@ -17,8 +18,10 @@ from datetime import datetime, timezone
 HERE = Path(__file__).resolve().parent
 RELEASES = HERE.parent / "releases"
 SHA = re.compile(r"[0-9a-f]{40}")
-RUNTIME = ("server/start.js", "node_modules/ws/index.js", "dist/index.html",
-           "dist/postman/index.html", "dist/models/island.glb", "dist/models/party.glb")
+RUNTIME = ("server/start.js", "node_modules/ws/index.js", "dist/index.html", "dist/version.txt",
+           "dist/postman/index.html", "dist/models/island.glb", "dist/models/party.glb",
+           "dist/models/rilakkuma.glb", "dist/models/kiiroitori.glb",
+           "dist/models/rilakkuma-NOTICE.txt", "dist/models/kiiroitori-NOTICE.txt")
 SOURCES = {"LICENSE", "package.json", "package-lock.json", "index.html", "tsconfig.json",
            "tsconfig.host.json", "vite.config.ts", "src", "server", "public", "postman", "tests"}
 MAX_SOURCE = 64 * 1024 * 1024
@@ -82,9 +85,19 @@ def unpack(archive, folder, repository, revision):
 
 def validate(app, revision):
     require(app.is_dir() and not app.is_symlink(), "运行目录无效")
+    files = {}
     for item in app.rglob("*"):
         require(not item.is_symlink() and (item.is_dir() or item.is_file()), "构建含特殊文件")
-    require(all((app / name).is_file() for name in RUNTIME), "构建不完整")
+        if item.is_file():
+            files[item.relative_to(app).as_posix()] = item
+    manifest = files.pop("runtime.json", None)
+    require(manifest and manifest.stat().st_size <= 1_000_000 and all(name in files for name in RUNTIME),
+            "构建不完整")
+    expected = json.loads(manifest.read_text(encoding="utf-8"))
+    require(isinstance(expected, dict) and files.keys() == expected.keys(), "构建文件与清单不符")
+    for name, file in files.items():
+        with file.open("rb") as stream:
+            require(hashlib.file_digest(stream, "sha256").hexdigest() == expected[name], "构建文件校验失败")
     require((app / "dist/version.txt").read_text().strip() == revision, "构建版本不符")
 
 
@@ -118,9 +131,16 @@ class Publisher:
 
     def build(self, revision):
         target = RELEASES / revision
+        require(SHA.fullmatch(revision) and not target.is_symlink(), "发布目录无效")
         if target.exists():
-            validate(target / "app", revision)
-            return
+            try:
+                validate(target / "app", revision)
+                return
+            except (RuntimeError, OSError, ValueError):
+                require(self.active() != revision, "当前运行版本不完整，暂停更新")
+                # 保留坏缓存供排查，重建失败也不能动到正在运行的目录。
+                target.rename(RELEASES / ("invalid-" + revision + "-" + datetime.now(timezone.utc).strftime("%Y%m%d%H%M%S%f")))
+                log("缓存校验失败，隔离后重新构建", revision)
         cache = HERE / "cache"
         cache.mkdir(exist_ok=True)
         with tempfile.TemporaryDirectory(dir=HERE, prefix="build-") as tmp:

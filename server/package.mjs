@@ -1,6 +1,7 @@
 import { cp, copyFile, mkdir, readdir, readFile, writeFile } from 'node:fs/promises'
 import { promisify } from 'node:util'
 import { brotliCompress } from 'node:zlib'
+import { runtimeManifest } from '../.local/host/server/runtime.js'
 
 const root = '.local/host/'
 await mkdir(root + 'node_modules', { recursive: true })
@@ -19,3 +20,6 @@ await Promise.all(models.map(async file => {
   await writeFile(folder + file + '.br', compressed)
   console.log(file, bytes.length, '→', compressed.length, 'bytes')
 }))
+
+// 清单随运行包发布，放在对外提供的 dist 之外。
+await writeFile(root + 'runtime.json', JSON.stringify(runtimeManifest(root)) + '\n')

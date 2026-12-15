@@ -28,6 +28,14 @@ jobs:
       - run: test "$(cat dist/version.txt)" = "$GITHUB_SHA"
       - run: npm run build:host
       - run: test "$(cat .local/host/dist/version.txt)" = "$GITHUB_SHA"
+      - name: 用发布程序核对独立站的文件清单与提交号
+        run: |
+          python3 -B - <<'PY'
+          import os
+          from pathlib import Path
+          from server.deploy.sync import validate
+          validate(Path(".local/host"), os.environ["GITHUB_SHA"])
+          PY
       - run: npm run test:host
 
   browser:
