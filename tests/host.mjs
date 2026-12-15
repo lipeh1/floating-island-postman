@@ -36,6 +36,24 @@ test('子目录页面、返回链接、资源和缓存都可用', async () => {
   assert.equal((await fetch(host + '/party?room=ABCDEF')).url, host + '/party/?room=ABCDEF')
 })
 
+test('模型预压缩可无损还原，不支持 Brotli 的浏览器获取原文件', async () => {
+  for (const name of ['party', 'island']) {
+    const url = host + '/party/models/' + name + '.glb'
+    const plain = await fetch(url, { headers: { 'Accept-Encoding': 'gzip, br;q=0' } })
+    assert.equal(plain.headers.get('content-encoding'), null)
+    const compact = await fetch(url, { headers: { 'Accept-Encoding': 'gzip, br', 'If-None-Match': plain.headers.get('etag') } })
+    assert.equal(compact.status, 200)
+    assert.equal(compact.headers.get('vary'), 'Accept-Encoding')
+    assert.equal(compact.headers.get('content-encoding'), 'br')
+    assert.equal(compact.headers.get('content-type'), 'model/gltf-binary')
+    assert.ok(Number(compact.headers.get('content-length')) < Number(plain.headers.get('content-length')))
+    assert.deepEqual(Buffer.from(await compact.arrayBuffer()), Buffer.from(await plain.arrayBuffer()))
+    const cached = await fetch(url, { headers: { 'Accept-Encoding': 'br;q=1.0', 'If-None-Match': compact.headers.get('etag') } })
+    assert.equal(cached.status, 304)
+    assert.equal((await fetch(url + '.br')).status, 404)
+  }
+})
+
 test('只提供游戏静态资源，不接管其他页面或服务端代码', async () => {
   for (const path of ['/', '/api/party', '/party/server/site.js', '/party/package.json', '/party/not-found']) {
     assert.equal((await fetch(host + path)).status, 404)

@@ -9,8 +9,23 @@ const types: Record<string, string> = {
   '.glb': 'model/gltf-binary', '.txt': 'text/plain; charset=utf-8',
 }
 
+function describe(path: string) {
+  const stats = statSync(path, { throwIfNoEntry: false })
+  if (!stats?.isFile()) return
+  return { path, size: stats.size, tag: 'W/"' + stats.size + '-' + Math.floor(stats.mtimeMs) + '"' }
+}
+
+function acceptsBrotli(header = '') {
+  return header.split(',').some(value => {
+    const br = /^br(?:\s*;\s*q\s*=\s*(0(?:\.\d{0,3})?|1(?:\.0{0,3})?))?$/i.exec(value.trim())
+    return br && Number(br[1] ?? 1) > 0
+  })
+}
+
+type Asset = NonNullable<ReturnType<typeof describe>>
+
 export function createSite(root: string, base = '/party/') {
-  const files = new Map<string, { path: string, size: number, mime: string, tag: string }>()
+  const files = new Map<string, { raw: Asset, mime: string, br?: Asset }>()
   // 只公开构建目录里的已知文件，请求路径不直接拼接到文件系统。
   function scan(folder: string, prefix: string) {
     for (const item of readdirSync(folder, { withFileTypes: true })) {
@@ -20,8 +35,7 @@ export function createSite(root: string, base = '/party/') {
       if (item.isDirectory()) scan(path, url + '/')
       const mime = types[extname(path)]
       if (!item.isFile() || !mime) continue
-      const { size, mtimeMs } = statSync(path)
-      const asset = { path, size, mime, tag: 'W/"' + size + '-' + Math.floor(mtimeMs) + '"' }
+      const asset = { raw: describe(path)!, mime, br: path.endsWith('.glb') ? describe(path + '.br') : undefined }
       files.set(url, asset)
       if (item.name === 'index.html') files.set(prefix, asset)
     }
@@ -50,11 +64,15 @@ export function createSite(root: string, base = '/party/') {
       res.writeHead(426, { Upgrade: 'websocket' }).end()
       return
     }
-    const asset = files.get(path)
-    if (!asset) {
+    const file = files.get(path)
+    if (!file) {
       res.writeHead(404).end()
       return
     }
+    const variant = file.br && acceptsBrotli(req.headers['accept-encoding']) ? file.br : undefined
+    const asset = variant ?? file.raw
+    if (file.br) res.setHeader('Vary', 'Accept-Encoding')
+    if (variant) res.setHeader('Content-Encoding', 'br')
     res.setHeader('Cache-Control', path.startsWith(base + 'assets/')
       ? 'public, max-age=31536000, immutable' : 'no-cache')
     res.setHeader('ETag', asset.tag)
@@ -62,7 +80,7 @@ export function createSite(root: string, base = '/party/') {
       res.writeHead(304).end()
       return
     }
-    res.writeHead(200, { 'Content-Type': asset.mime, 'Content-Length': asset.size })
+    res.writeHead(200, { 'Content-Type': file.mime, 'Content-Length': asset.size })
     if (req.method === 'HEAD') return res.end()
     const stream = createReadStream(asset.path)
     stream.on('error', () => res.destroy())
