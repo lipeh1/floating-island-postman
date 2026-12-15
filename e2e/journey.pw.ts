@@ -84,12 +84,16 @@ test('浏览器禁止持久化也可以完成本页投递和重玩', async ({ pa
 })
 
 test('正常飞行，操纵纸飞机通过第一道光环并把收藏带进手册', async ({ page }) => {
-  test.setTimeout(60000)
+  test.setTimeout(100000)
+  // 飞行每帧最多推进 0.25 秒，到第一道环至少要绘制 27 帧。缩小软件渲染的画布，保留真实输入与飞行。
+  await page.setViewportSize({ width: 800, height: 500 })
   await page.emulateMedia({ reducedMotion: 'no-preference' })
   await page.goto('/postman/')
   await page.locator('#depart').click()
-  await page.mouse.move(420, 515)
-  await expect(page.locator('#flightCards .found')).toHaveCount(1, { timeout: 28000 })
+  await expect(page.locator('#skip')).toBeVisible()
+  await page.locator('#world').hover({ position: { x: 264, y: 320 } })
+  await expect(page.locator('#flightCards').getByAltText('云海鲸歌')).toHaveClass(/\bfound\b/, { timeout: 60000 })
+  await expect(page.locator('#flightCards .found')).toHaveCount(1)
   await page.locator('#skip').click()
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.locator('#star').click()
