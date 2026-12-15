@@ -62,6 +62,21 @@ describe('内容关联', () => {
     expect(() => validateMail([letter, letter], boxes)).toThrow('信件 ID')
     expect(() => validateMail([letter, { ...letter, id: 'other' }], boxes)).toThrow('邮戳 ID')
   })
+  it('按原始类型检查投稿 ID，缺失值不能和字符串共用存档', () => {
+    const incomplete = { ...letter, stamp: { name: '星星', image: '/stamps/star.svg' } }
+    const other = { ...letter, id: 'other', stamp: { ...letter.stamp, id: 'undefined' } }
+    expect(() => validateMail([incomplete, other], boxes)).toThrow(/邮戳 ID.*stamp\.id/)
+    for (const id of [null, undefined, true, false, 1, [], ['star'], {}, '', ' ', '星']) {
+      expect(() => validateMail([{ ...letter, id }], boxes)).toThrow('信件 ID')
+      expect(() => validateMail([{ ...letter, mailboxId: id }], boxes)).toThrow('邮箱 ID')
+      expect(() => validateMail([{ ...letter, stamp: { ...letter.stamp, id } }], boxes)).toThrow('邮戳 ID')
+    }
+    for (const malformed of [null, [], true, { ...letter, stamp: null }, { ...letter, stamp: [] }]) {
+      expect(() => validateMail([malformed], boxes)).toThrow(/信件结构|邮戳结构/)
+    }
+    expect(() => validateMail([{ ...letter, stamp: { ...letter.stamp, image: ['/stamps/star.svg'] } }], boxes))
+      .toThrow('资源路径')
+  })
   it('拒绝找不到的邮箱和无效图片地址', () => {
     expect(() => validateMail([{ ...letter, mailboxId: 'void' }], boxes)).toThrow('找不到目标邮箱')
     for (const image of ['', 'https://example.org/image.svg', '/stamps/../image.svg']) {
