@@ -85,7 +85,7 @@ interface UpgradeServer {
   once(event: 'close', callback: () => void): unknown
 }
 
-export function attachParty(server: UpgradeServer) {
+export function attachParty(server: UpgradeServer, path = '/api/party') {
   const wss = new WebSocketServer({ noServer: true, maxPayload: 1024, perMessageDeflate: false })
   const rooms = new Map<string, Room>()
   let interval: NodeJS.Timeout | undefined
@@ -106,7 +106,7 @@ export function attachParty(server: UpgradeServer) {
   }
 
   server.on('upgrade', (req, socket, head) => {
-    if (req.url?.split('?')[0] !== '/api/party') return
+    if (req.url?.split('?')[0] !== path) return
     if (req.headers.origin) {
       try {
         if (new URL(req.headers.origin).host !== req.headers.host) return socket.destroy()

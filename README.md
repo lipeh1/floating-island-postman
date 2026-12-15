@@ -133,9 +133,37 @@ blender -b assets/blender/party.blend --python-exit-code 1 -P assets/blender/exp
 node assets/blender/pack.mjs party
 ```
 
+## 在独立服务器上运行
+
+执行下面三条命令即可在本机用生产资源和常驻房间服务试玩。默认地址为 `http://127.0.0.1:8080/party/`，旧故事为 `/party/postman/`。端口可用 `PORT` 覆盖。
+
+```sh
+npm run build:host
+npm run test:host
+npm run start:host
+```
+
+构建输出在 `.local/host/`，包含前端、编译后的房间服务和锁定版本的 ws。只需将该目录和 [Compose 配置](server/compose.yaml) 复制到服务器。将环境变量 `PARTY_ROOT` 指向构建目录的绝对路径，`GATEWAY_NETWORK` 设为反向代理所在的 Docker 网络名。启动时执行 `docker compose -f compose.yaml up -d`。服务以普通用户运行，容器内监听 8080，不向公网映射端口。
+
+已有 HTTPS 的 Caddy 站点可以在对应站点块内添加以下两条路由。保留路径前缀，网页与 WebSocket 共用同一个入口。先备份原配置，通过 `caddy validate` 后再热加载，确认原网站仍可访问。网关不向游戏转发原站的登录信息。
+
+```caddyfile
+handle /party {
+    redir /party/ 308
+}
+handle /party/* {
+    reverse_proxy island-party:8080 {
+        header_up -Cookie
+        header_up -Authorization
+    }
+}
+```
+
+检查 `/party/healthz` 返回 `ok`，再从两个窗口验证邀请链接和房间。房间由单个进程托管，重启容器会中断当前对局。升级时宜保留上一份构建并选择没有玩家在线的时段。
+
 ## PR 预览与上线
 
-[GitHub Actions](.github/workflows/checks.yml) 在 PR 上安装锁定依赖，执行类型检查、单元和资源测试、生产构建及浏览器测试。
+[GitHub Actions](.github/workflows/checks.yml) 在 PR 上安装锁定依赖，执行类型检查、单元和资源测试、生产构建、浏览器测试和独立服务器子目录测试。
 
 本仓库已接入 Vercel。若要在自己的账号启用托管，在 Vercel 导入 GitHub 仓库，选择根目录和 [Vite 预设](https://vercel.com/docs/frameworks/frontend/vite)，使用 `npm run build`，输出目录为 `dist`，生产分支设为 `main`。仓库包含 [vercel.json](vercel.json)。
 

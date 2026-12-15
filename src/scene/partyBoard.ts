@@ -3,6 +3,7 @@ import {
   OrthographicCamera, PointLight, RingGeometry, Vector3,
 } from 'three'
 import { crewColors, reactions } from '../content/party'
+import { gamePath } from '../paths'
 import {
   dock, floorY, hexes, highGround, posts, tileAt, tileY, weatherAt, type Point, type Weather,
 } from '../game/archipelago'
@@ -184,7 +185,7 @@ function participant(copy: Copy, parent: HTMLElement, player: Player) {
     if (!labels.face.hidden && p.emote && labels.face.dataset.last !== p.emote) {
       labels.face.dataset.last = p.emote
       labels.face.alt = reactions[p.emote]
-      labels.face.src = '/party/' + p.emote + '.svg'
+      labels.face.src = gamePath('party/' + p.emote + '.svg')
     }
   }
   function dispose() {

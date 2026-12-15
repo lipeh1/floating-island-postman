@@ -1,5 +1,6 @@
 import './style.css'
 import './journal.css'
+import { gamePath } from './paths'
 import { boxes, envelopePath, selectLetter } from './content/mail'
 import { views, type View } from './content/views'
 import { Album } from './game/album'
@@ -30,7 +31,7 @@ const journal = createJournal({
 const tokens = views.map(view => {
   const token = document.createElement('img')
   token.alt = view.name
-  token.src = view.image
+  token.src = gamePath(view.image)
   get('flightCards').append(token)
   return token
 })
@@ -262,7 +263,7 @@ function fail(message: string) {
 async function checkImage(path: string) {
   const image = new Image()
   const timeout = window.setTimeout(() => image.removeAttribute('src'), 20000)
-  image.src = path
+  image.src = gamePath(path)
   try {
     await image.decode()
   } finally {
@@ -289,7 +290,7 @@ async function start() {
     get('epilogue').textContent = letter.afterword ?? ''
     const stamp = get<HTMLImageElement>('stamp')
     stamp.alt = letter.stamp.name + '纪念邮戳'
-    stamp.src = letter.stamp.image
+    stamp.src = gamePath(letter.stamp.image)
     get<HTMLImageElement>('bookStamp').src = stamp.src
     step = '浮岛或信件插画没能装好。请检查网络后重试。'
     const [model] = await Promise.all([

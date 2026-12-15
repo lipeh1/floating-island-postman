@@ -1,6 +1,7 @@
 import { reactions } from '../content/party'
 import { emotes, normalize, type Emote } from '../game/archipelago'
 import { idle, type Input } from '../game/party'
+import { gamePath } from '../paths'
 
 export const byId = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T
 
@@ -31,7 +32,7 @@ export function controls(active: () => boolean, explain: () => void) {
     const button = document.createElement('button')
     button.className = 'circle'
     const image = new Image()
-    image.src = '/party/' + face + '.svg'
+    image.src = gamePath('party/' + face + '.svg')
     image.alt = reactions[face]
     const key = document.createElement('kbd')
     key.textContent = String(i + 1)

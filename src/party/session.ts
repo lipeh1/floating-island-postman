@@ -2,6 +2,7 @@ import { animals, STEP, weatherAt, type Animal } from '../game/archipelago'
 import { advance, botInput, idle, lobby, move, seat, startRound, type Input, type Player, type World } from '../game/party'
 import type { Command, Packet } from '../game/partyProtocol'
 import { companions } from '../content/party'
+import { gamePath } from '../paths'
 
 export interface Profile { name: string, animal: Animal }
 export interface Session {
@@ -127,7 +128,7 @@ export function online(profile: Profile, code: string, hooks: Connection) {
   function connect() {
     if (stopped || joining) return
     clearTimeout(retry)
-    const endpoint = new URL('/api/party', location.href)
+    const endpoint = new URL(gamePath('api/party'), location.href)
     endpoint.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:'
     const ws = new WebSocket(endpoint)
     joining = ws
@@ -163,7 +164,7 @@ export function online(profile: Profile, code: string, hooks: Connection) {
           sent = lag = attempts = 0
           hooks.status('')
           // 在平台的单连接时限前错峰续接，拿到新快照后再放开旧连接。
-          retry = window.setTimeout(connect, 237000 + id * 2700)
+          if (import.meta.env.BASE_URL === '/') retry = window.setTimeout(connect, 237000 + id * 2700)
         }
         clearTimeout(watchdog)
         watchdog = window.setTimeout(() => {

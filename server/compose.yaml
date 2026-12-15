@@ -1,0 +1,36 @@
+name: island-party
+services:
+  island-party:
+    image: ${PARTY_NODE_IMAGE:-node:24-alpine}
+    command: ["node", "server/start.js"]
+    working_dir: /srv
+    user: node
+    environment:
+      HOST: 0.0.0.0
+      PORT: "8080"
+      NODE_ENV: production
+    volumes:
+      - ${PARTY_ROOT:-../.local/host}:/srv:ro
+    networks: [gateway]
+    restart: unless-stopped
+    read_only: true
+    init: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 96
+    mem_limit: 384m
+    cpus: 1.0
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8080/party/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 25s
+      timeout: 5s
+      start_period: 5s
+      retries: 3
+    logging:
+      options:
+        max-size: 2m
+        max-file: "3"
+networks:
+  gateway:
+    external: true
+    name: ${GATEWAY_NETWORK:?请指定网关网络名}

@@ -1,4 +1,5 @@
 import { views, type View } from './content/views'
+import { gamePath } from './paths'
 import { frameAngle, type Album } from './game/album'
 
 interface Hooks {
@@ -27,7 +28,7 @@ export function createJournal(hooks: Hooks) {
   const tabs = views.map(view => {
     const button = document.createElement('button')
     button.innerHTML = '<img alt="" /><span></span><i></i>'
-    button.querySelector('img')!.src = view.image
+    button.querySelector('img')!.src = gamePath(view.image)
     button.querySelector('span')!.textContent = view.name
     get('pages').append(button)
     button.addEventListener('click', () => {

@@ -5,11 +5,12 @@ import {
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import type { Animal } from '../game/archipelago'
 import { partyModel } from '../content/party'
+import { gamePath } from '../paths'
 
 export async function partyAssets() {
-  const response = await fetch(partyModel, { signal: AbortSignal.timeout(22000) })
+  const response = await fetch(gamePath(partyModel), { signal: AbortSignal.timeout(22000) })
   if (!response.ok) throw new Error('下载浮岛失败')
-  const gltf = await new GLTFLoader().parseAsync(await response.arrayBuffer(), '/models/')
+  const gltf = await new GLTFLoader().parseAsync(await response.arrayBuffer(), gamePath('models/'))
   const source = gltf.scene
   source.traverse(o => {
     o.castShadow = true

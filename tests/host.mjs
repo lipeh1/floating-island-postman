@@ -1,0 +1,66 @@
+import { after, before, test } from 'node:test'
+import { once } from 'node:events'
+import { fileURLToPath } from 'node:url'
+import assert from 'node:assert/strict'
+import { WebSocket } from 'ws'
+import { createSite } from '../.local/host/server/site.js'
+
+const site = createSite(fileURLToPath(new URL('../.local/host/dist/', import.meta.url)))
+let host
+before(async () => {
+  site.listen(0, '127.0.0.1')
+  await once(site, 'listening')
+  host = 'http://127.0.0.1:' + site.address().port
+})
+after(() => site.close())
+
+test('子目录页面、返回链接、资源和缓存都可用', async () => {
+  for (const route of ['/party/', '/party/postman/']) {
+    const res = await fetch(host + route)
+    const html = await res.text()
+    assert.equal(res.status, 200)
+    assert.match(html, route.endsWith('postman/') ? /href="\/party\/"/ : /href="\/party\/postman\/"/)
+    for (const [, path] of html.matchAll(/(?:src|href)="(\/[^"]+)"/g)) {
+      assert.ok(path.startsWith('/party/'), path)
+      assert.equal((await fetch(host + path, { method: 'HEAD' })).status, 200, path)
+    }
+  }
+  for (const name of ['island', 'party']) {
+    const url = host + '/party/models/' + name + '.glb'
+    const res = await fetch(url)
+    assert.equal(res.headers.get('content-type'), 'model/gltf-binary')
+    assert.equal(Buffer.from(await res.arrayBuffer()).toString('ascii', 0, 4), 'glTF')
+    const cached = await fetch(url, { headers: { 'If-None-Match': res.headers.get('etag') } })
+    assert.equal(cached.status, 304)
+  }
+  assert.equal((await fetch(host + '/party?room=ABCDEF')).url, host + '/party/?room=ABCDEF')
+})
+
+test('只提供游戏静态资源，不接管其他页面或服务端代码', async () => {
+  for (const path of ['/', '/api/party', '/party/server/site.js', '/party/package.json', '/party/not-found']) {
+    assert.equal((await fetch(host + path)).status, 404)
+  }
+  assert.equal((await fetch(host + '/party/', { method: 'POST' })).status, 405)
+  assert.equal((await fetch(host + '/party/api/party')).status, 426)
+  assert.equal(await (await fetch(host + '/party/healthz')).text(), 'ok')
+})
+
+test('同端口的子目录 WebSocket 可以建房和加入', { timeout: 8000 }, async () => {
+  const clients = []
+  const join = async room => {
+    const ws = new WebSocket(host.replace('http:', 'ws:') + '/party/api/party', { origin: host })
+    clients.push(ws)
+    await once(ws, 'open')
+    ws.send(JSON.stringify({ type: 'enter', room, name: '海风', animal: 'cat' }))
+    return JSON.parse((await once(ws, 'message'))[0].toString())
+  }
+  try {
+    const a = await join('')
+    const b = await join(a.room)
+    assert.equal(a.type, 'welcome')
+    assert.equal(b.room, a.room)
+    assert.notEqual(a.id, b.id)
+  } finally {
+    for (const ws of clients) ws.terminate()
+  }
+})

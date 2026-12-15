@@ -12,6 +12,9 @@
     "test": "vitest run",
     "test:browser": "playwright test",
     "build": "vite build",
+    "build:host": "vite build --base /party/ --outDir .local/host/dist && tsc -p tsconfig.host.json && node server/package.mjs",
+    "test:host": "node --test tests/host.mjs",
+    "start:host": "node .local/host/server/start.js",
     "preview": "vite preview"
   },
   "dependencies": {

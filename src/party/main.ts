@@ -1,4 +1,5 @@
 import './style.css'
+import { gamePath } from '../paths'
 import { companions } from '../content/party'
 import { animals, weatherAt, type Animal } from '../game/archipelago'
 import { interaction } from '../game/party'
@@ -10,7 +11,7 @@ import { hud } from './hud'
 import { online, practice, type Profile, type Session } from './session'
 
 const url = new URL(location.href)
-if (url.searchParams.has('letter')) location.replace('/postman/' + url.search)
+if (url.searchParams.has('letter')) location.replace(gamePath('postman/') + url.search)
 let invitation = url.searchParams.get('room')?.toUpperCase() ?? ''
 if (!codePattern.test(invitation)) invitation = ''
 
@@ -99,7 +100,7 @@ function enter(next: Session) {
   document.body.dataset.online = next.code ? 'yes' : 'no'
   display.reset()
   screen('match')
-  if (next.code) history.replaceState(null, '', '/?room=' + next.code)
+  if (next.code) history.replaceState(null, '', gamePath() + '?room=' + next.code)
   display.draw(next, performance.now())
   previous = performance.now()
 }
@@ -110,7 +111,7 @@ function leave() {
   cancel = undefined
   display.reset()
   invitation = ''
-  history.replaceState(null, '', '/')
+  history.replaceState(null, '', gamePath())
   screen('home')
 }
 function connect(code = '') {
@@ -211,7 +212,7 @@ for (const button of ['start', 'again']) {
 const shareText = byId<HTMLInputElement>('shareText')
 byId('invite').onclick = async () => {
   if (!session?.code) return
-  const link = location.origin + '/?room=' + session.code
+  const link = location.origin + gamePath() + '?room=' + session.code
   try {
     await navigator.clipboard.writeText(link)
     say('已复制邀请链接，发给朋友一起玩吧')

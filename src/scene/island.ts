@@ -6,13 +6,14 @@ import {
 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { boxes, modelPath } from '../content/mail'
+import { gamePath } from '../paths'
 import type { ViewId } from '../content/views'
 
 export async function loadModel() {
-  const response = await fetch(modelPath, { signal: AbortSignal.timeout(20000) })
+  const response = await fetch(gamePath(modelPath), { signal: AbortSignal.timeout(20000) })
   if (!response.ok) throw new Error('浮岛模型下载失败')
   const data = await response.arrayBuffer()
-  const gltf = await new GLTFLoader().parseAsync(data, '/models/')
+  const gltf = await new GLTFLoader().parseAsync(data, gamePath('models/'))
   return gltf.scene
 }
 
