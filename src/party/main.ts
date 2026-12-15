@@ -299,11 +299,12 @@ canvas.onclick = event => {
 function tick(now: number) {
   const dt = Math.min(.35, Math.max(0, (now - previous) / 1000))
   previous = now
-  if (session) {
-    if (session.code || !modal()) session.update(dt, pad.read)
+  const paused = !!session && !session.code && modal()
+  if (session && !paused) {
+    session.update(dt, pad.read)
     display.draw(session, now)
   }
-  scene!.draw(now, choice, mode, session?.game, session?.local)
+  scene!.draw(now, choice, mode, session?.game, session?.local, paused && session?.game.phase === 'play')
   frame = requestAnimationFrame(tick)
 }
 

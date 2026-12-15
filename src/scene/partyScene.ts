@@ -200,10 +200,11 @@ export async function createPartyScene({ canvas, day, night, labels, lost }: Vie
       sun.shadow.camera.updateProjectionMatrix()
     }
   }
-  function draw(now: number, selected: Animal, mode: Mode, game?: World, player?: Player) {
+  function draw(now: number, selected: Animal, mode: Mode, game?: World, player?: Player, paused = false) {
     const home = !game || !player
     if (!dirty && selected === choice && selection === mode && home === lastHome) {
-      if (home && reduced.matches) return
+      // 练习暂停时保留上一帧。转屏、改尺寸或切换动态偏好仍由 dirty 触发重绘。
+      if (paused || (home && reduced.matches)) return
       if (now - prev < (home ? 32 : 15)) return
     }
     choice = selected
