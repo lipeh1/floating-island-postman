@@ -146,8 +146,13 @@
         </div>
       </dialog>
       <dialog id="result" aria-labelledby="resultTitle">
-        <img src="/party/icon.svg" width="65" height="65" alt="" />
-        <h2 id="resultTitle"></h2>
+        <div class="results-heading">
+          <h2 id="resultTitle"></h2>
+          <button id="savePhoto" title="保存带队友昵称的合影到本机">
+            <svg class="icon" viewBox="0 0 32 32" aria-hidden="true"><path d="M4 9h5l3-4h8l3 4h5q2 0 2 3v13q0 2-3 2H5q-3 0-3-2V12q0-3 2-3Z"/><circle cx="16" cy="18" r="5.5"/></svg>保存合影
+          </button>
+        </div>
+        <p id="savedPhoto" role="status" hidden></p>
         <p id="summary"></p>
         <ol id="achievements"></ol>
         <div class="row">

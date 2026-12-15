@@ -1,5 +1,7 @@
 import { test, expect, type Page } from '@playwright/test'
-import type { World } from '../src/game/party'
+import { readFile } from 'node:fs/promises'
+import { animals } from '../src/game/archipelago'
+import { lobby, seat, startRound, type World } from '../src/game/party'
 import type { Packet } from '../src/game/partyProtocol'
 
 function observe(page: Page) {
@@ -142,4 +144,32 @@ test('输入房间码加入，屏幕摇杆与跳跃支持同时操作，移交�
   } finally {
     await a.close()
   }
+})
+
+test('重放八人获救快照，窄屏能保存整队合影并返回首页', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 })
+  const game = lobby()
+  for (let i = 0; i < 8; i++) seat(game, '同伴' + i, animals[i % animals.length]!)
+  startRound(game)
+  game.phase = 'win'
+  game.time = 180
+  game.total = game.goal
+  await page.routeWebSocket('**/api/party', socket => {
+    socket.onMessage(message => {
+      if (JSON.parse(message.toString()).type !== 'enter') return
+      socket.send(JSON.stringify({ type: 'welcome', id: 1, room: 'ABCDEF', token: 'replay' }))
+      socket.send(JSON.stringify({ type: 'state', host: 1, game }))
+    })
+  })
+  await page.goto('/')
+  await page.locator('#create').click()
+  await expect(page.locator('#achievements li')).toHaveCount(8)
+  await expect(page.locator('#again')).toBeInViewport({ ratio: .99 })
+  const file = page.waitForEvent('download')
+  await page.locator('#savePhoto').click()
+  const bytes = await readFile(await (await file).path())
+  expect(bytes.toString('ascii', 1, 4)).toBe('PNG')
+  expect([bytes.readUint32BE(16), bytes.readUint32BE(20)]).toEqual([1680, 1220])
+  await page.locator('#return').click()
+  await expect(page.locator('#create')).toBeVisible()
 })

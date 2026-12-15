@@ -207,8 +207,27 @@ export async function createPartyScene({ canvas, day, night, labels, lost }: Vie
     lost()
   }, { signal })
 
+  function photo(title: HTMLImageElement) {
+    if (!finale.root.visible) throw new Error('尚未迎来救援船')
+    // 另取固定横幅镜头，只在点击保存时渲染。窄屏也能拍到所有伙伴。
+    const camera = new OrthographicCamera(-8.4, 8.4, 5.25, -5.25, .1, 90)
+    camera.position.set(-1.4, 1.18 + 24 * Math.sin(.292), 24 * Math.cos(.292))
+    camera.lookAt(-1.4, 1.18, 0)
+    camera.updateMatrixWorld()
+    try {
+      renderer.setPixelRatio(1)
+      renderer.setSize(1600, 1000, false)
+      sky.update(0, camera, true, .64)
+      renderer.shadowMap.needsUpdate = true
+      renderer.render(scene, camera)
+      return finale.postcard(canvas, title)
+    } finally {
+      size()
+    }
+  }
+
   return {
-    draw,
+    draw, photo,
     pick: (x: number, y: number) => menu.pick(camera, x, y),
   }
 }

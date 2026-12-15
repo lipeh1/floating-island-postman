@@ -3,6 +3,7 @@ import { crewColors } from '../content/party'
 import type { World } from '../game/party'
 import { glow, makeActor, shadow, type Copy } from './partyAssets'
 import { frontIsland } from './partyBoard'
+import { paint } from './partySky'
 
 export function rescue(copy: Copy) {
   const root = frontIsland(copy, 1.7)
@@ -62,5 +63,34 @@ export function rescue(copy: Copy) {
     }
     paper.instanceMatrix.needsUpdate = true
   }
-  return { root, update, reset }
+  function postcard(canvas: HTMLCanvasElement, title: HTMLImageElement) {
+    const crew = last ?? []
+    const board = document.createElement('canvas')
+    paint(board, true, 1600, 1000)
+    const photo = document.createElement('canvas')
+    photo.width = 1680
+    photo.height = 1220
+    const c = photo.getContext('2d')!
+    c.fillStyle = '#fff9e6'
+    c.fillRect(0, 0, photo.width, photo.height)
+    c.drawImage(board, 40, 40)
+    c.drawImage(canvas, 40, 40, 1600, 1000)
+    if (title.naturalWidth) c.drawImage(title, 76, 85, 406, 240)
+    c.fillStyle = '#143155'
+    c.font = '900 47px "Microsoft YaHei", sans-serif'
+    c.fillText('六灯齐亮 · 全员获救', 62, 1117)
+    c.font = 'bold 29px "Microsoft YaHei", sans-serif'
+    c.fillStyle = '#196b84'
+    const stars = crew.reduce((s, p) => s + p.score, 0)
+    const saves = crew.reduce((s, p) => s + p.saves, 0)
+    c.fillText('运回 ' + stars + ' 颗星　·　救援 ' + saves + ' 次', 62, 1176)
+    c.fillStyle = '#143155'
+    c.textAlign = 'right'
+    const names = crew.map(p => p.name + (p.bot ? '（电脑）' : ''))
+    for (let i = 0; i < names.length; i += 4) {
+      c.fillText(names.slice(i, i + 4).join('  ·  '), 1616, names.length > 4 ? 1113 + i * 14 : 1148, 1020)
+    }
+    return photo
+  }
+  return { root, update, reset, postcard }
 }

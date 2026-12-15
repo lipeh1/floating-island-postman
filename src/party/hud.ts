@@ -43,6 +43,7 @@ export function hud(play: ReturnType<typeof createSound>, say: (message: string)
     }
     if (now < finish || ended) return
     ended = true
+    byId('savedPhoto').hidden = true
     text('resultTitle', game.phase === 'win' ? '全员获救！' : game.time < LENGTH ? '全队都倒下了' : '星光还差一点')
     const summary = '点亮 ' + lightProgress(game).lit + ' / 6 盏灯 · '
     text('summary', summary + (game.phase === 'win' ? '灯塔为救援船照亮了路。'

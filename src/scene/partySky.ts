@@ -2,15 +2,17 @@ import { Group, Object3D, Vector3 } from 'three'
 
 type Clone = (name: string) => Group
 
-function paint(canvas: HTMLCanvasElement, night: boolean) {
+export function paint(canvas: HTMLCanvasElement, night: boolean,
+  width = Math.round(innerWidth * Math.min(devicePixelRatio, 1.4)),
+  height = Math.round(innerHeight * Math.min(devicePixelRatio, 1.4))) {
   const c = canvas.getContext('2d')!
   let seed = 1902
   const random = () => {
     seed = (seed * 16807) % 2147483647
     return seed / 2147483647
   }
-  const w = canvas.width = Math.round(innerWidth * Math.min(devicePixelRatio, 1.4))
-  const h = canvas.height = Math.round(innerHeight * Math.min(devicePixelRatio, 1.4))
+  const w = canvas.width = width
+  const h = canvas.height = height
   const scale = Math.max(.5 * w, h * .85)
   const gradient = c.createLinearGradient(0, 0, 0, h)
   const sky = night
