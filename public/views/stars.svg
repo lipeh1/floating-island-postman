@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 120" width="180" height="120">
+<title>星雨来信</title>
+<linearGradient id="dusk" x2=".1" y2="1"><stop stop-color="#0d1f4b"/><stop offset=".6" stop-color="#655aae"/><stop offset="1" stop-color="#f2a8a2"/></linearGradient>
+<path fill="url(#dusk)" d="M0 0h180v120H0z"/>
+<path d="M0 87 37 74l27 16 15-6 12 4 36-15 53 12v35H0z" fill="#594884"/>
+<path fill="#ffe6aa" d="M52 40 121 0 55 45l7 3-10 1-4 12-1-12-10-2 10-4 1-11zM134 25l41-25-40 30 6 2-8 2-2 7-2-7-7-2 7-3 2-7zM21 23l21-18-19 20 2 3-7-1 2-7z"/>
+<path d="M95 42 159 0M11 58l21-15m123 13 22-14" stroke="#f5d8e9"/>
+<path fill="#fff0d6" d="m113 44-7 54h24l-8-54z"/>
+<path fill="#ef5143" d="m109 71 16-5 2 10-19 5zm3-15 11-3 1 6-14 5zm-8-19 13-11 13 11z"/>
+<path fill="#ffbf5e" d="M110 37h15v10h-15zM112 41 5 22v23z"/>
+<path d="M0 97 30 81l14 12 23-4 10 10 35-10 25 4 10-30 12 27 10-11 11 12v29H0Z" fill="#142749"/>
+</svg>

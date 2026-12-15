@@ -3,6 +3,7 @@
   --ink: #203552;
   --paper: #fff3d8;
   --gold: #ffda92;
+  --bronze: #9b582c;
   --red: #c74737;
   --serif: "Noto Serif SC", "Songti SC", "STSong", SimSun, Georgia, serif;
   --hand: "KaiTi", "STKaiti", "Kaiti SC", "FangSong", var(--serif);
@@ -25,10 +26,12 @@ canvas, main, body::after {
   pointer-events: none;
 }
 #world { touch-action: none; pointer-events: auto }
+:is([data-screen="reading"],[data-screen="delivered"],[data-screen="album"]) #world { cursor: grab }
+#world:active { cursor: grabbing }
 .route {
   position: fixed;
   top: 32.2%;
-  right: calc(52% + 3.45vh);
+  right: calc(51.4% + 3.45vh);
   width: min(16vw, 27vh);
   display: none;
   opacity: .8;
@@ -67,22 +70,24 @@ button:focus { outline: none }
 button svg { width: 1.38em; height: auto; flex: none }
 .primary {
   position: relative;
-  min-width: 11.45em;
-  min-height: 2.96em;
+  min-width: 11.96em;
+  min-height: 2.95em;
   font: 700 clamp(18px, 2.38vh, 23px) var(--serif);
   letter-spacing: .15em;
   color: #fff7df;
   text-shadow: 0 1px 1px #75231f6b;
-  background: linear-gradient(#e96648, #ce412e);
-  border-radius: 9999px;
-  box-shadow: inset 0 2px #ffbd84, 0 4px #923026, 0 8px 17px #101d404a;
+  background: radial-gradient(ellipse at 55% -40%, #ffb875, transparent 68%), linear-gradient(#ed623e, #c23226);
+  border: .09em solid #ffd486;
+  border-radius: .95em;
+  box-shadow: inset 0 2px #ffbd84, 0 3px #92272b, 0 5px #71323a, 0 10px 18px #101d407d;
 }
 .primary::after {
   content: "";
   position: absolute;
   inset: 5px;
-  border-radius: inherit;
-  border: 1px dashed #ffddb2b0;
+  border-radius: .69em;
+  border: 1px dashed #ffe3bad4;
+  pointer-events: none;
 }
 .quiet {
   background: #142750aa;
@@ -114,7 +119,7 @@ button svg { width: 1.38em; height: auto; flex: none }
   display: flex;
   align-items: center;
   flex-direction: column;
-  width: min(33.5vw, 50vh, 475px);
+  width: min(34vw, 51vh, 496px);
   text-align: center;
   font-size: clamp(15px, min(1.44vw, 2.19vh), 21px);
 }
@@ -123,26 +128,50 @@ button svg { width: 1.38em; height: auto; flex: none }
   color: #fff3d4;
   text-shadow: 0 4px 9px #111d4466;
   width: 100%;
-  margin: 0 0 1.76em;
+  margin: 0 0 2.1em;
 }
-.brand img { width: 5.45em; display: block; margin: 0 auto .12em; filter: drop-shadow(0 4px 2px #0c1a3c50) }
+.insignia { display: flex; justify-content: center; align-items: center; gap: .63em }
+.insignia::before, .insignia::after {
+  content: "✦  ·  ✧";
+  color: #ffd980;
+  font-size: 1.09em;
+  line-height: 1;
+  letter-spacing: .21em;
+  text-shadow: 0 0 14px #ffb139ad;
+}
+.insignia::after { transform: scaleX(-1) }
+.brand img { width: 6.15em; display: block; filter: drop-shadow(0 4px 2px #0c1a3c50) }
 h1 {
-  font: 900 3.19em/1.26 var(--serif);
-  letter-spacing: .115em;
-  text-indent: .115em;
+  font: 900 4.24em/1.16 "STZhongsong", "Songti SC", var(--serif);
+  letter-spacing: .042em;
+  text-indent: .042em;
   white-space: nowrap;
+  filter: drop-shadow(0 6px 8px #060e34aa);
 }
+h1 span {
+  display: inline-block;
+  background: linear-gradient(#fffef2 22%, #fff0cb 66%, #ffd182);
+  background-clip: text;
+  color: transparent;
+  -webkit-text-stroke: .012em #fff3c9;
+  text-shadow: none;
+  filter: drop-shadow(0 .035em 0 #c48349) drop-shadow(0 .039em 0 #503348);
+}
+h1 span:nth-child(1) { rotate: -7deg; translate: 0 .05em }
+h1 span:nth-child(2) { rotate: -2deg; translate: 0 -.03em }
+h1 span:nth-child(3) { rotate: 3deg; translate: 0 -.036em }
+h1 span:nth-child(4) { rotate: 7deg; translate: 0 .058em }
 .subtitle {
   display: flex;
   gap: 1.1em;
   align-items: center;
   justify-content: center;
-  font: 600 .655em/1.4 Georgia, serif;
+  font: 600 .70em/1.4 Georgia, serif;
   text-transform: uppercase;
   letter-spacing: .213em;
   color: var(--gold);
   white-space: nowrap;
-  margin-top: .79em;
+  margin-top: 1.04em;
 }
 .subtitle::before, .subtitle::after {
   content: "";
@@ -151,6 +180,23 @@ h1 {
   background: linear-gradient(90deg, transparent, currentColor);
 }
 .subtitle::after { transform: scaleX(-1) }
+.packet { position: relative; width: 100%; isolation: isolate }
+.packet::before, .packet::after {
+  content: '';
+  position: absolute;
+  inset: .5em .04em -.35em;
+  z-index: -1;
+  border-radius: .34em;
+  background: linear-gradient(153deg, #9a603a, #f7ca83 45%, #bc7241);
+  rotate: 4deg;
+  box-shadow: 0 2px #774738, 1px 7px 20px #07103866;
+}
+.packet::after {
+  inset: -.28em .51em -.12em;
+  background: #ffdd9a;
+  rotate: 1.5deg;
+  box-shadow: 0 1px #ca9754;
+}
 .airmail, .receipt {
   position: relative;
   width: 100%;
@@ -210,11 +256,35 @@ h1 {
   overflow: auto;
   scrollbar-width: thin;
   pointer-events: auto;
+  background: repeating-linear-gradient(transparent 0 calc(1lh - 1px), #86533523 calc(1lh - 1px) 1lh) 0 .43em;
 }
 .letter p { white-space: pre-line; text-wrap: pretty }
 .letter b { font-weight: inherit }
 .sign { text-align: right; margin-top: .12em }
-#depart { margin-top: -1.43em; z-index: 2 }
+#depart, #openBook { margin-top: -1.17em; z-index: 2 }
+.journal-link {
+  margin-top: 1.1em;
+  font: 700 1em var(--serif);
+  color: #fff2cc;
+  letter-spacing: .12em;
+  text-shadow: 0 1px 9px #0a173c;
+  filter: drop-shadow(0 1px 3px #152553);
+}
+.journal-link::before,.journal-link::after { content: '◆'; font-size: .42em; color: #ffc779; margin: 0 .7em }
+.journal-link svg { color: #ffda93 }
+#sound {
+  position: fixed;
+  top: max(23px, env(safe-area-inset-top));
+  right: max(26px, env(safe-area-inset-right));
+  width: 46px;
+  padding: 0;
+  color: var(--gold);
+  border: 1px solid #ffdb95ad;
+  background: #0c254bb8;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 3px #142a4a, inset 0 0 0 4px #ffde993d, 0 3px 12px #0d173a45;
+}
+#sound[aria-pressed="true"] .off,#sound[aria-pressed="false"] .on { display: none }
 .bottom {
   position: absolute;
   inset: auto 0 0;
@@ -223,7 +293,7 @@ h1 {
   background: linear-gradient(transparent, #0f2349ce);
   padding: 9vh 12px max(6vh, var(--safe));
 }
-.bottom h2 { font: 700 clamp(22px,3.5vh,34px) var(--serif); letter-spacing: .11em }
+.bottom h2 { font: 700 clamp(20px,3.15vh,34px) var(--serif); letter-spacing: .11em }
 .bottom p { font-size: clamp(14px,2.1vh,19px); line-height: 1.7; letter-spacing: .055em; margin: .6em auto 1em }
 .reminder {
   display: flex;
@@ -275,9 +345,72 @@ kbd { font: 600 .711em Georgia, serif; padding: .11em .41em; border: 1px solid #
 .receipt p { font: .98em/1.6 var(--hand) }
 #stamp { display: block; margin: 1.1em auto .8em; width: min(57%, 24vh); height: auto; animation: mark .48s ease-out }
 #reward { font: 700 1.03em var(--serif); color: #ab3727; letter-spacing: .06em }
-#again { margin-top: 2.5em }
+#again { margin-top: 1.35em }
+#dragMail, #inFlight {
+  position: fixed;
+  width: min(22vh, 42vw, 240px);
+  user-select: none;
+  filter: drop-shadow(0 6px 8px #15183165);
+}
+#dragMail { left: 50%; top: var(--mail-y,71%); translate: -50% -50%; pointer-events: auto; cursor: grab; touch-action: none }
+#dragMail.dragging { z-index: 2; cursor: grabbing; filter: drop-shadow(0 6px 18px #ffcb61) }
+#inFlight { top: 0; left: 0; pointer-events: none; z-index: 3 }
+#inFlight img, #dragMail img { width: 100%; display: block; pointer-events: none }
+#flightCards {
+  position: absolute;
+  top: max(4vh, env(safe-area-inset-top));
+  left: 50%;
+  translate: -50% 0;
+  display: flex;
+  gap: .82em;
+  align-items: center;
+  justify-content: center;
+  padding: 0 1em;
+}
+#flightCards::before { content: ''; width: 100%; height: 1px; background: var(--gold); position: absolute; opacity: .73 }
+#flightCards img {
+  width: clamp(58px,min(16vw,9.6vh),92px);
+  border: 3px solid #fff2d2;
+  border-bottom-width: 7px;
+  box-shadow: 0 3px 9px #0d143687;
+  filter: grayscale(1) brightness(.86) sepia(.2);
+  rotate: -6deg;
+  transition: scale .25s, filter .33s, box-shadow .33s;
+}
+#flightCards img:nth-child(2) { rotate: 3deg; translate: 0 .42em }
+#flightCards img:nth-child(3) { rotate: 7deg }
+#flightCards img.found { filter: none; box-shadow: 0 0 18px #ffcb4dcc; scale: 1.06 }
+#pickup {
+  position: absolute;
+  top: 15%;
+  width: 100%;
+  text-align: center;
+  font: bold clamp(16px,2.4vh,27px) var(--serif);
+  letter-spacing: .12em;
+  color: #ffe8a6;
+  text-shadow: 0 2px 5px #12254a, 0 0 20px #12254a;
+}
+#pickup:not(:empty)::before, #pickup:not(:empty)::after { content: ' ✦ '; font-size: .72em }
+@media (prefers-reduced-motion: no-preference) {
+  .packet { animation: unfold-paper .47s ease-out both }
+  .route path { animation: wind 3.2s linear infinite }
+  .insignia img { animation: hover-mail 3.7s ease-in-out infinite }
+  #dragMail:not(.dragging):hover { scale: 1.07; filter: drop-shadow(0 3px 12px #f9d882aa) }
+  #dragMail.dragging { scale: 1 }
+  #pickup:not(:empty) { animation: pickup .38s ease-out }
+}
+@keyframes unfold-paper { from { opacity: 0; transform: translateY(12px) rotate(2deg) } }
+@keyframes wind { to { stroke-dashoffset: -70 } }
+@keyframes hover-mail { 50% { translate: 0 -4px; rotate: -4deg } }
+@keyframes pickup { from { opacity: 0; transform: translateY(8px) scale(.92) } }
 @keyframes mark { from { opacity: 0; transform: rotate(12deg) scale(1.65) } 70% { transform: scale(.93) } }
 @media (pointer: coarse) { kbd { display: none } }
+@media (min-aspect-ratio: 97/100) and (max-aspect-ratio: 6/5) {
+  .side { width: 37vw; left: 22%; font-size: clamp(13px, 1.62vw, 18px) }
+  .airmail { padding: 1.24em 1.15em 2.18em }
+  .letter { max-height: 34vh }
+  .primary { font-size: 1.23em }
+}
 @media (max-aspect-ratio: 97/100) {
   .side {
     width: min(88vw, 52vh, 460px);
@@ -289,7 +422,8 @@ kbd { font: 600 .711em Georgia, serif; padding: .11em .41em; border: 1px solid #
   }
   .brand { margin: 0 0 1em; display: flex; align-items: center; justify-content: center; gap: .28em }
   .brand img { width: 4.46em; margin: 0 }
-  h1 { font-size: 2.05em }
+  .insignia::before,.insignia::after { display: none }
+  h1 { font-size: 2.46em }
   .brand .subtitle { display: none }
   .airmail { padding: 1em 1.34em 2.1em; rotate: -1.22deg }
   .postage { width: 5.35em }
@@ -308,6 +442,15 @@ kbd { font: 600 .711em Georgia, serif; padding: .11em .41em; border: 1px solid #
   #reward { font-size: .91em; margin: .41em 0 }
   #stamp { margin: 0 auto; grid-area: 1/1/4; width: 93% }
   #again { margin-top: 1.16em }
+  #openBook { margin-top: .7em }
+  #sound { top: max(12px, env(safe-area-inset-top)); right: max(13px, env(safe-area-inset-right)) }
+  .journal-link { margin-top: .49em; min-height: 42px }
+  .reminder { margin: max(2vh,env(safe-area-inset-top)) auto 0; max-width: calc(100vw - 111px); padding: .46em .71em }
+  .reminder img { display: none }
+  .reminder h2 { font-size: .96em }
+  .reminder p { font-size: .89em }
+  #pickup { top: max(107px,14%) }
+  #flightCards { gap: .64em }
 }
 @media (max-aspect-ratio: 97/100) and (max-height: 730px) {
   .side { font-size: 14px; width: min(92vw, 360px); bottom: max(15px, env(safe-area-inset-bottom)) }
@@ -317,11 +460,15 @@ kbd { font: 600 .711em Georgia, serif; padding: .11em .41em; border: 1px solid #
   .brand h1 { font-size: 1.77em }
   .postage { width: 4.78em; top: .24em }
   .bottom { padding-bottom: var(--safe) }
+  .journal-link { margin-top: .35em }
+  #again { margin-top: .58em }
+  #openBook { min-height: 44px }
 }
 @media (min-aspect-ratio: 97/100) and (max-height: 650px) {
   .side { width: min(39vw, 75vh); font-size: clamp(13px,2.54vh,16px) }
   .brand { margin-bottom: 1em; display: flex; align-items: center; justify-content: center }
   .brand .subtitle { display: none }
+  .insignia::before,.insignia::after { display: none }
   .brand img { margin: 0; width: 3.83em }
   .brand h1 { font-size: 2em }
   .airmail { padding: .9em 1.27em 1.91em }
@@ -347,6 +494,26 @@ kbd { font: 600 .711em Georgia, serif; padding: .11em .41em; border: 1px solid #
   .letter { line-height: 1.33; max-height: 46vh }
   .box { min-height: 45px }
   .bottom p { margin-bottom: .38em; line-height: 1.45 }
+  .journal-link { margin-top: .48em; min-height: 36px }
+  #again { margin-top: .7em; min-height: 38px }
+  #openBook { margin-top: -.7em }
+  #flightCards { top: 9px }
+  #pickup { top: 72px }
+  #choosing .bottom { padding-bottom: 12px }
+}
+@media (max-height: 520px) {
+  #sound { width: 40px; min-height: 40px; right: max(12px, env(safe-area-inset-right)); top: max(12px, env(safe-area-inset-top)) }
+}
+@media (min-aspect-ratio: 97/100) and (max-height: 345px) {
+  .side { width: min(44vw, 81vh); left: 24% }
+  .brand { margin-bottom: .38em }
+  .brand img { width: 3.24em }
+  .airmail { padding: .53em .89em 1.57em }
+  .airmail h2 { margin: .11em 0 .12em; font-size: 1.07em }
+  .letter { line-height: 1.27; max-height: 38vh }
+  .journal-link { margin-top: .39em; min-height: 32px }
+  #stamp { max-width: 18vh; margin: .66em auto .51em }
+  #again { min-height: 34px }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; animation: none !important }

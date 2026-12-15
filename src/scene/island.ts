@@ -6,6 +6,7 @@ import {
 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { boxes, modelPath } from '../content/mail'
+import type { ViewId } from '../content/views'
 
 export async function loadModel() {
   const response = await fetch(modelPath, { signal: AbortSignal.timeout(20000) })
@@ -91,8 +92,8 @@ export function buildIsland(scene: Scene, model: Group) {
     materials.set(child.material.name, child.material)
   })
   scene.add(model)
-  const sky = new HemisphereLight(0xc7dcff, 0xa497d9, 1.42)
-  const key = new DirectionalLight(0xffe5d3, 1.79)
+  const sky = new HemisphereLight(0xa9d4ff, 0x9e81d7, 1.36)
+  const key = new DirectionalLight(0xffe8d4, 1.94)
   key.position.set(-5, 10, 5)
   key.castShadow = true
   Object.assign(key.shadow.camera, { left: -6, right: 6, top: 8, bottom: -6, near: .5, far: 25 })
@@ -101,11 +102,21 @@ export function buildIsland(scene: Scene, model: Group) {
   key.shadow.normalBias = .016
   key.shadow.bias = -.00022
   key.shadow.radius = 3
-  const rim = new DirectionalLight(0x89caff, 2.31)
+  const rim = new DirectionalLight(0x74e5ff, 2.79)
   rim.position.set(4, 3, -6)
   scene.add(sky, key, rim)
 
   const map = lightTexture()
+  materials.get('Glow')?.emissive.setHex(0xff9934)
+  materials.get('Starlight')?.emissive.setHex(0xd57919)
+  for (const [x,y,z] of [[-3.84,-1.98,2.725],[-2.102,-2.447,3.616],[2.311,-2.83,3.655],[4.912,-2.354,1.287]] as const) {
+    const glow = new Sprite(new SpriteMaterial({
+      map, color: 0xff9830, blending: AdditiveBlending, depthWrite: false, transparent: true, opacity: .77,
+    }))
+    glow.position.set(x, y, z+.05)
+    glow.scale.setScalar(1.25)
+    model.add(glow)
+  }
   const shade = new MeshBasicMaterial({ map, color: 0x151335, transparent: true, opacity: .72, depthWrite: false })
   for (const [x, z, r] of [[-1.3, 2.467, 1.89], [1.25, 2.467, 1.89], [-1.66, -.65, 4.65], [3.06, -.21, 3.42], [1.05, -1.04, 5.11], [-3.58, -.14, 2.6]] as const) {
     const patch = new Mesh(new PlaneGeometry(r, r), shade)
@@ -153,6 +164,13 @@ export function buildIsland(scene: Scene, model: Group) {
   const hit = new Vector3()
   return {
     plane,
+    slot(id: string, camera: Camera) {
+      const box = targets.find(target => target.id === id)!.bounds
+      const point = box.getCenter(new Vector3())
+      point.y = box.min.y + (box.max.y - box.min.y) * .62
+      point.z = box.max.z
+      return point.project(camera)
+    },
     pick(point: Vector2, camera: Camera) {
       raycaster.setFromCamera(point, camera)
       return targets.find(t => raycaster.ray.intersectBox(t.bounds, hit))?.id
@@ -162,7 +180,9 @@ export function buildIsland(scene: Scene, model: Group) {
         if (node instanceof Mesh) node.material.emissive.setHex(target.id === id ? 0x58331a : 0)
       })
     },
-    illuminate(time: number, drift: number) {
+    illuminate(time: number, drift: number, view?: ViewId) {
+      rim.color.setHex(view === 'sail' ? 0xff9c58 : view === 'whale' ? 0x70fce5 : view === 'stars' ? 0xce8cff : 0x74e5ff)
+      key.color.setHex(view === 'sail' ? 0xffd39c : view === 'whale' ? 0xd8fdff : 0xffe8d4)
       for (const update of lights) update(time)
       const k = MathUtils.smoothstep(time, .51, 1.68)
       lantern.intensity = 8.5 * k

@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 120" width="180" height="120">
+<title>雾中归帆</title>
+<linearGradient id="haze" x2="0" y2="1"><stop stop-color="#624d89"/><stop offset=".47" stop-color="#fa9168"/><stop offset="1" stop-color="#ffedab"/></linearGradient>
+<path fill="url(#haze)" d="M0 0h180v120H0z"/>
+<circle fill="#ffedb1" cx="125" cy="48" r="32"/>
+<path fill="#b25c67" d="M0 41l23 15 9-6 17 18 36 12 48-11 15-17 13 5 19-28v91H0z"/>
+<path fill="#346482" d="M0 75q18-5 42 2l38 6q66-3 100-20v57H0z"/>
+<path stroke="#602f45" stroke-width="3" d="M76 10v76"/>
+<path fill="#e23630" d="M75 9h28l-9 6 4 5H75z"/>
+<path fill="#fff8db" d="M80 24q28 12 41 44H80zM72 27 35 73h37z"/>
+<path fill="#c6443d" d="M49 56h23v7H44zm31 1h36l3 6H80zM24 77h108l-15 19H43z"/>
+<path fill="#222f57" d="M30 83h98l-11 14H43z"/>
+<path fill="#ffe9a6" d="M86 70h28v8H86zM121 102h34v3h-34zM16 96h17v2H16z"/>
+<path fill="none" stroke-width="2.5" stroke="#4a3055" d="M14 21q9-2 13 5 4-8 12-9m-7 16q7 0 9 5 3-6 8-6"/>
+<path fill="#182f59" d="M0 98q25 9 49 3 33-9 67 4 38 8 64-16v31H0z"/>
+</svg>

@@ -7,7 +7,8 @@ export class Delivery {
   private collected = false
   readonly target: Mailbox
 
-  constructor(readonly letter: Letter, destinations: readonly Mailbox[]) {
+  constructor(readonly letter: Letter, destinations: readonly Mailbox[], collected = false) {
+    this.collected = collected
     const target = destinations.find(box => box.id === letter.mailboxId)
     if (!target) throw new Error('找不到目标邮箱 ' + letter.mailboxId)
     this.target = target

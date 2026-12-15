@@ -2,6 +2,7 @@
 from pathlib import Path
 
 import bpy
+from mathutils import Vector
 
 root = Path(bpy.data.filepath).resolve().parents[2]
 target = root / '.local' / 'island.raw.glb'
@@ -20,8 +21,9 @@ for group in scene.collection.children:
         mesh = evaluated.data
         offset = len(vertices)
         transform = evaluated.matrix_world.copy()
-        if group.name == "Glider":
-            transform.translation.z -= 10
+        # 角色和翅膀在源文件中组合摆放，导出时以各自的动作支点为原点。
+        origin = (0, 0, 10) if group.name == "Glider" else (0, 0, 0)
+        transform.translation -= Vector(group.get("export_origin", origin))
         vertices.extend(transform @ v.co for v in mesh.vertices)
         for poly in mesh.polygons:
             material = mesh.materials[poly.material_index]

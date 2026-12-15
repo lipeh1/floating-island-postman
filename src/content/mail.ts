@@ -12,6 +12,7 @@ export interface Letter {
   body: string
   sender: string
   reply?: string
+  afterword?: string
   mailboxId: string
   stamp: { id: string; name: string; image: string }
 }
@@ -46,6 +47,7 @@ export function validateMail(mail: readonly Letter[], destinations: readonly Mai
     }
     const fields = [letter.address, letter.recipient, letter.body, letter.sender, letter.stamp.name]
     if (letter.reply !== undefined) fields.push(letter.reply)
+    if (letter.afterword !== undefined) fields.push(letter.afterword)
     for (const text of fields) {
       if (typeof text !== 'string' || !text.trim()) throw new Error('信件内容缺失')
     }

@@ -10,6 +10,7 @@
   </head>
   <body>
     <canvas id="sky" aria-hidden="true"></canvas>
+    <canvas id="trails" aria-hidden="true"></canvas>
     <svg class="route" viewBox="0 0 300 176" fill="none" aria-hidden="true">
       <path d="M2 174C28 77 204 134 168 69C137 14 89 128 201 78Q221 69 298 3" stroke="#fff6d3" stroke-width="2" stroke-dasharray="6 8" stroke-linecap="round"/>
     </svg>
@@ -22,10 +23,11 @@
       </section>
       <section id="reading" class="side" aria-label="云端邮局" hidden>
         <div class="brand">
-          <img src="/envelope.svg" width="98" alt="" />
-          <h1>浮岛邮差</h1>
+          <div class="insignia"><img src="/envelope.svg" width="98" alt="" /></div>
+          <h1 aria-label="浮岛邮差"><span>浮</span><span>岛</span><span>邮</span><span>差</span></h1>
           <div class="subtitle" lang="en">Floating Island Postman</div>
         </div>
+        <div class="packet">
         <article class="airmail">
           <img class="postage" src="/postage.svg" alt="云端邮局航空邮票" />
           <header>
@@ -41,15 +43,24 @@
             <p class="sign">—— <span data-field="sender"></span></p>
           </div>
         </article>
+        </div>
         <button id="depart" class="primary">
           <svg viewBox="0 0 30 28" fill="currentColor" aria-hidden="true"><path d="M1 12 29 1 19 27l-6-9 11-13L9 16Zm8 6 2 1 2 3-4 3Z"/></svg>
           启程送信
         </button>
+        <button id="book" class="journal-link">
+          <svg viewBox="0 0 30 28" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" aria-hidden="true"><path d="M15 6Q10 1 2 4v20q7-3 13 1 6-4 13-1V4q-7-3-13 2v19M6 10q3-1 6 1M6 15q3-1 6 1m7-10v9l3-2 2 2V5"/></svg>
+          邮差手册
+        </button>
       </section>
-      <section id="flying" class="bottom" hidden>
-        <h2>循着星光，飞向灯塔</h2>
-        <p>左右滑动或按 ← → 转向，穿过星光加速</p>
+      <section id="flying" hidden>
+        <div id="flightCards" aria-label="沿途明信片"></div>
+        <div id="pickup" role="status"></div>
+        <div class="bottom">
+        <h2>穿过光环，收集明信片</h2>
+        <p>滑动屏幕、移动鼠标或按 ← → 转向</p>
         <button id="skip" class="quiet">直接抵达 <span aria-hidden="true">»</span></button>
+        </div>
       </section>
       <section id="choosing" hidden>
         <div class="reminder">
@@ -58,6 +69,7 @@
           <p id="clue"></p></div>
         </div>
         <div class="bottom">
+          <div id="dragMail" aria-hidden="true"><img alt="" draggable="false" src="/envelope.svg"/></div>
           <p id="hint" role="status"></p>
           <div class="choices">
             <button id="tide" class="box" aria-keyshortcuts="1">
@@ -79,9 +91,63 @@
           <img id="stamp" width="182" height="182" alt="" />
           <p id="reward"></p>
         </div>
+        <button class="primary" id="openBook">
+          <svg viewBox="0 0 32 28" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h6l3-4h8l3 4h6v18H3z"/><circle cx="16" cy="15" r="6"/></svg>
+          环岛取景
+        </button>
         <button class="quiet" id="again">再飞一次 <span aria-hidden="true">↻</span></button>
       </section>
+      <section id="album" hidden aria-labelledby="albumTitle">
+        <button id="closeBook" class="quiet">‹ 返回</button>
+        <article class="notebook">
+          <header>
+            <div class="subtitle">星落岛 · 纪念明信片</div>
+            <h2 id="albumTitle">邮差手册</h2>
+            <button id="bonus" hidden><img src="/envelope.svg" alt="" />拆回信</button>
+            <span id="total"></span>
+          </header>
+          <div id="pages" aria-label="选择风景"></div>
+          <div id="record"><img id="bookStamp" alt="" /><span></span></div>
+        </article>
+        <div class="finder" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+        <div class="photo-tools">
+          <h2 id="place"></h2>
+          <p id="note" role="status"></p>
+          <div id="dial" hidden>
+            <div class="scale" aria-hidden="true"><i></i></div>
+            <button id="left" class="quiet" aria-label="向左取景" aria-keyshortcuts="ArrowLeft">‹</button>
+            <button id="shoot" class="primary" aria-keyshortcuts="Space">
+              <svg viewBox="0 0 32 28" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h6l3-4h8l3 4h6v18H3z"/><circle cx="16" cy="15" r="6"/></svg>按下快门
+            </button>
+            <button id="right" class="quiet" aria-label="向右取景" aria-keyshortcuts="ArrowRight">›</button>
+          </div>
+          <button id="save" class="primary" hidden>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2v13m-5-5 5 5 5-5M3 16v5h18v-5"/></svg>
+            保存明信片
+          </button>
+        </div>
+      </section>
+      <dialog id="afterword" aria-labelledby="afterTitle">
+        <article class="airmail">
+          <img class="postage" src="/postage.svg" alt="" />
+          <div class="overline">星落岛 · 远方回信</div>
+          <h2 id="afterTitle">致云端邮差</h2>
+          <div class="letter">
+            <p id="epilogue"></p>
+            <p class="sign">—— <span data-field="sender"></span></p>
+          </div>
+        </article>
+        <button id="fold" class="primary" autofocus>收好回信</button>
+      </dialog>
+      <button id="sound" aria-label="音效" aria-pressed="true" title="音效" hidden>
+        <svg viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M3 10h4l6-5v16l-6-5H3z" fill="currentColor"/>
+          <path class="on" d="M17 9q4 4 0 8m3-11q7 7 0 14"/>
+          <path class="off" d="m17 10 6 6m0-6-6 6"/>
+        </svg>
+      </button>
     </main>
+    <div id="inFlight" hidden aria-hidden="true"><img src="/envelope.svg" alt=""/></div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

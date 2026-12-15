@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 120" width="180" height="120">
+<title>云海鲸歌</title>
+<linearGradient id="sea" x2=".2" y2="1"><stop stop-color="#224483"/><stop offset=".6" stop-color="#51c5d2"/><stop offset="1" stop-color="#ffd395"/></linearGradient>
+<path fill="url(#sea)" d="M0 0h180v120H0z"/>
+<circle cx="126" cy="44" r="27" fill="#fff0be"/>
+<path fill="#d9fcfb" d="M0 79q7-17 25-8 10-25 29-2 34-13 43 23 22-14 36-3 0-22 23-18 9-18 24-12v61H0z"/>
+<path fill="#1c437a" d="M22 59c2-26 51-29 84-4q31 25 42-12-11-22-1-22l8 15q9-12 19-10l-19 19q-22 61-102 38L25 72Z"/>
+<path fill="#328fc0" d="M22 59Q32 29 90 52q24 7 44 20-29 28-94 9Q20 74 22 59"/>
+<path fill="#ffedca" d="M22 60q32 19 73 17l29-1Q38 104 22 60"/>
+<path fill="#27477e" d="M63 66q24-4 39 26-24 1-39-26"/>
+<circle cx="46" cy="59" r="4" fill="#182b4c"/>
+<path stroke="#cef7ee" stroke-linecap="round" stroke-width="3" fill="none" d="M64 35q-3-22-12-16m14 16q3-21 11-18"/>
+<path fill="#ffe999" d="m25 11 2 8 7 2-7 1-2 8-2-8-7-1 7-2zm48 36 2 6 5 2-5 1-2 6-2-6-6-1 6-2zm31 10 1 5 5 1-5 1-1 5-1-5-5-1 5-1z"/>
+<path fill="#438aa7" d="M0 95q31-17 51 6 23-15 33 4 22-16 34-1 26-29 62-14v30H0Z"/>
+</svg>
