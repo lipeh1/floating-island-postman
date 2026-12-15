@@ -7,6 +7,7 @@ import { animals, weatherAt, type Animal } from '../game/archipelago'
 import type { Mode } from '../game/contests'
 import { interaction } from '../game/party'
 import { codePattern, cleanName } from '../game/partyProtocol'
+import { roomService } from '../game/partySites'
 import { createPartyScene } from '../scene/partyScene'
 import { createSound } from '../sound'
 import { byId, controls } from './controls'
@@ -235,7 +236,7 @@ for (const button of ['start', 'again']) {
 const shareText = byId<HTMLInputElement>('shareText')
 byId('invite').onclick = async () => {
   if (!session?.code) return
-  const link = location.origin + gamePath() + '?room=' + session.code
+  const link = roomService(location.origin, import.meta.env.BASE_URL).invite(session.code)
   try {
     await navigator.clipboard.writeText(link)
     say('已复制邀请链接，发给朋友一起玩吧')

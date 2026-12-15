@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { lobby, seat } from '../src/game/party'
 import type { Command, Packet } from '../src/game/partyProtocol'
 import { online, type Session } from '../src/party/session'
+import { publicLobby, sharedLobby } from '../src/game/partySites'
 
 const links: TestLink[] = []
 
@@ -10,7 +11,7 @@ class TestLink extends EventTarget {
   readyState = 0
   commands: Command[] = []
 
-  constructor() {
+  constructor(readonly endpoint: URL) {
     super()
     links.push(this)
   }
@@ -100,6 +101,19 @@ it('续接期间仍能操作，切换后只使用新连接，房间与席位不�
   expect(renewed.commands.at(-1)?.type).toBe('start')
   expect(hooks.error).not.toHaveBeenCalled()
   expect(hooks.ready).toHaveBeenCalledTimes(1)
+  stop()
+})
+
+it('正式前端直连常驻房间，超过五分钟也不切换连接', () => {
+  vi.stubGlobal('location', new URL(publicLobby + '/?room=ABCDEF'))
+  const { stop } = client()
+  const first = links[0]!
+  expect(first.endpoint.href).toBe(sharedLobby.replace('https:', 'wss:') + 'api/party')
+  for (let i = 0; i < 55; i++) {
+    vi.advanceTimersByTime(6000)
+    first.state()
+  }
+  expect(links).toHaveLength(1)
   stop()
 })
 

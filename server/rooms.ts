@@ -6,6 +6,7 @@ import { WebSocket, WebSocketServer } from 'ws'
 import { STEP } from '../src/game/archipelago.js'
 import { advance, chooseMode, lobby, release, seat, startRound, type Input, type World } from '../src/game/party.js'
 import { alphabet, readCommand, type Enter, type Packet } from '../src/game/partyProtocol.js'
+import { roomOriginAllowed } from '../src/game/partySites.js'
 
 const GRACE = 20_000
 const CLOCK = STEP * 1000
@@ -107,10 +108,8 @@ export function attachParty(server: UpgradeServer, path = '/api/party') {
 
   server.on('upgrade', (req, socket, head) => {
     if (req.url?.split('?')[0] !== path) return
-    if (req.headers.origin) {
-      try {
-        if (new URL(req.headers.origin).host !== req.headers.host) return socket.destroy()
-      } catch { return socket.destroy() }
+    if (req.headers.origin !== undefined && !roomOriginAllowed(req.headers.origin, req.headers.host, path)) {
+      return socket.destroy()
     }
     wss.handleUpgrade(req, socket, head, ws => wss.emit('connection', ws))
   })

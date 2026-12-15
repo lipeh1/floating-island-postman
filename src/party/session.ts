@@ -3,7 +3,7 @@ import { advance, botInput, idle, lobby, move, seat, startRound, type Input, typ
 import type { Command, Packet } from '../game/partyProtocol'
 import type { Mode } from '../game/contests'
 import { companions } from '../content/party'
-import { gamePath } from '../paths'
+import { roomService } from '../game/partySites'
 
 export interface Profile { name: string, animal: Animal, mode?: Mode }
 export interface Session {
@@ -64,6 +64,7 @@ const failure = {
 }
 
 export function online(profile: Profile, code: string, hooks: Connection) {
+  const service = roomService(location.origin, import.meta.env.BASE_URL)
   let socket: WebSocket | undefined
   let joining: WebSocket | undefined
   let token: string | undefined
@@ -133,9 +134,7 @@ export function online(profile: Profile, code: string, hooks: Connection) {
   function connect() {
     if (stopped || joining) return
     clearTimeout(retry)
-    const endpoint = new URL(gamePath('api/party'), location.href)
-    endpoint.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:'
-    const ws = new WebSocket(endpoint)
+    const ws = new WebSocket(service.socket)
     joining = ws
     let reason = '暂时连不上房间。请检查网络后重试，也可以先单人练习。'
     let fatal = false
@@ -169,7 +168,7 @@ export function online(profile: Profile, code: string, hooks: Connection) {
           sent = lag = attempts = 0
           hooks.status('')
           // 在平台的单连接时限前错峰续接，拿到新快照后再放开旧连接。
-          if (import.meta.env.BASE_URL === '/') retry = window.setTimeout(connect, 237000 + id * 2700)
+          if (service.renew) retry = window.setTimeout(connect, 237000 + id * 2700)
         }
         clearTimeout(watchdog)
         watchdog = window.setTimeout(() => {

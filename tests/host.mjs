@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url'
 import assert from 'node:assert/strict'
 import { WebSocket } from 'ws'
 import { createSite } from '../.local/host/server/site.js'
+import { publicLobby, sharedLobby } from '../.local/host/src/game/partySites.js'
 
 const site = createSite(fileURLToPath(new URL('../.local/host/dist/', import.meta.url)))
 let host
@@ -63,21 +64,26 @@ test('只提供游戏静态资源，不接管其他页面或服务端代码', as
   assert.equal(await (await fetch(host + '/party/healthz')).text(), 'ok')
 })
 
-test('同端口的子目录 WebSocket 可以建房和加入', { timeout: 8000 }, async () => {
+test('同端口和两个正式入口的 WebSocket 能加入同一间房，其他站点不可加入', { timeout: 8000 }, async () => {
   const clients = []
-  const join = async room => {
-    const ws = new WebSocket(host.replace('http:', 'ws:') + '/party/api/party', { origin: host })
+  const remote = new URL(sharedLobby)
+  const join = async (room, origin = host) => {
+    const headers = origin === host ? {} : { Host: remote.host }
+    const ws = new WebSocket(host.replace('http:', 'ws:') + '/party/api/party', { origin, headers })
     clients.push(ws)
     await once(ws, 'open')
     ws.send(JSON.stringify({ type: 'enter', room, name: '海风', animal: 'cat' }))
     return JSON.parse((await once(ws, 'message'))[0].toString())
   }
   try {
-    const a = await join('')
-    const b = await join(a.room)
+    const a = await join('', publicLobby)
+    const b = await join(a.room, remote.origin)
+    const c = await join(a.room)
     assert.equal(a.type, 'welcome')
     assert.equal(b.room, a.room)
+    assert.equal(c.room, a.room)
     assert.notEqual(a.id, b.id)
+    await assert.rejects(join(a.room, 'https://example.org'), { code: 'ECONNRESET' })
   } finally {
     for (const ws of clients) ws.terminate()
   }
