@@ -1,6 +1,34 @@
 import { readFile } from 'node:fs/promises'
 import { test, expect } from '@playwright/test'
 
+test('同一站点的两页同时投信只领一枚邮戳，各自拍照后手册同步且刷新不丢失', async ({ page, context }) => {
+  test.setTimeout(65000)
+  const other = await context.newPage()
+  const pages = [page, other]
+  await Promise.all(pages.map(async tab => {
+    await tab.goto('/postman/')
+    await tab.locator('#depart').click()
+    await expect(tab.locator('#star')).toBeVisible()
+  }))
+  await Promise.all(pages.map(tab => tab.locator('#star').dispatchEvent('click')))
+  await Promise.all(pages.map(tab => expect(tab.locator('#openBook')).toBeVisible()))
+  const rewards = await Promise.all(pages.map(tab => tab.locator('#reward').textContent()))
+  expect(rewards.sort()).toEqual(['已收集邮戳 · 灯塔之光', '获得邮戳 · 灯塔之光'])
+  await Promise.all(pages.map(async (tab, i) => {
+    await tab.locator('#openBook').click()
+    await tab.locator('#pages button').nth(i).click()
+    for (let j = 0; j < 3; j++) await tab.keyboard.press(i === 1 ? 'ArrowLeft' : 'ArrowRight')
+  }))
+  await Promise.all(pages.map(tab => tab.locator('#shoot').dispatchEvent('click')))
+  for (const tab of pages) await expect(tab.locator('#total')).toHaveText('2 / 3')
+  await other.close()
+  await page.reload()
+  await page.locator('#book').click()
+  await expect(page.locator('#total')).toHaveText('2 / 3')
+  await expect(page.locator('#bookStamp')).toBeVisible()
+  await expect(page.locator('#pages button.taken')).toHaveCount(2)
+})
+
 test('鼠标拖动信封，投错后再拖，重新打开页面不再发同一枚章', async ({ page }) => {
   await page.goto('/postman/')
   await page.locator('#depart').click()
@@ -19,6 +47,40 @@ test('鼠标拖动信封，投错后再拖，重新打开页面不再发同一�
   await page.locator('#depart').click()
   await page.keyboard.press('2')
   await expect(page.locator('#reward')).toHaveText('已收集邮戳 · 灯塔之光')
+})
+
+test('没有 Web Locks 时也能串行领取，已打开的手册可看到另一页盖的章', async ({ page, context }) => {
+  test.setTimeout(60000)
+  await context.addInitScript(() => Object.defineProperty(navigator, 'locks', { value: undefined }))
+  const second = await context.newPage()
+  await Promise.all([page.goto('/postman/'), second.goto('/postman/')])
+  await page.locator('#book').click()
+  await expect(page.locator('#bookStamp')).toBeHidden()
+  await second.locator('#depart').click()
+  await second.locator('#star').click()
+  await expect(second.locator('#reward')).toContainText('获得邮戳')
+  await expect(page.locator('#bookStamp')).toBeVisible()
+  await page.locator('#closeBook').click()
+  await page.locator('#depart').click()
+  await page.locator('#star').click()
+  await expect(page.locator('#reward')).toContainText('已收集邮戳')
+})
+
+test('浏览器禁止持久化也可以完成本页投递和重玩', async ({ page }) => {
+  await page.addInitScript(() => {
+    const denied = () => { throw new DOMException('disabled', 'SecurityError') }
+    Object.defineProperty(window, 'localStorage', { get: denied })
+    Object.defineProperty(window, 'indexedDB', { get: denied })
+    Object.defineProperty(navigator, 'locks', { value: undefined })
+  })
+  await page.goto('/postman/')
+  await page.locator('#depart').click()
+  await page.locator('#star').click()
+  await expect(page.locator('#reward')).toContainText('获得邮戳')
+  await page.locator('#again').click()
+  await page.locator('#depart').click()
+  await page.locator('#star').click()
+  await expect(page.locator('#reward')).toContainText('已收集邮戳')
 })
 
 test('正常飞行，操纵纸飞机通过第一道光环并把收藏带进手册', async ({ page }) => {

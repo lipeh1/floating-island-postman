@@ -5,6 +5,7 @@ import { gamePath } from './paths'
 import { boxes, envelopePath, selectLetter } from './content/mail'
 import { views, type View } from './content/views'
 import { Album } from './game/album'
+import { claimStamp } from './stampClaim'
 import { Delivery, type Phase } from './game/delivery'
 import { createWorld } from './scene/world'
 import { loadModel } from './scene/island'
@@ -17,6 +18,7 @@ const screens = ['loading', 'reading', 'flying', 'choosing', 'delivered', 'album
 const reduced = matchMedia('(prefers-reduced-motion: reduce)')
 let trip: Delivery
 let album: Album
+let stampReady = Promise.resolve()
 let world: ReturnType<typeof createWorld> | undefined
 type Screen = Phase | 'loading' | 'lighting' | 'album'
 let active: Screen = 'loading'
@@ -38,6 +40,15 @@ const tokens = views.map(view => {
 })
 
 let clearPickup = 0
+
+window.addEventListener('storage', event => {
+  if (!album || !event.key || (event.key !== album.key && !event.key.startsWith(album.key + ':'))) return
+  album.refresh()
+  if (active === 'album') journal.sync()
+  if (active === 'flying') tokens.forEach((token, i) => token.classList.toggle('found', album.has(views[i]!.id)))
+  world?.invalidate()
+})
+
 function pass(view: View, fresh: boolean) {
   const isNew = album.collect(view.id)
   play(fresh ? 'star' : 'breeze')
@@ -91,13 +102,16 @@ function deliver(id: string, from?: { x: number; y: number }) {
     get('hint').textContent = outcome.hint
     return
   }
-  if (outcome.type === 'awarded') album.registerStamp()
+  // 投递状态已同步锁定。各页在同一把锁内读取最新存档，只有首次写入者显示获得邮戳。
+  stampReady = claimStamp(album).then(first => {
+    get('reward').textContent = (first ? '获得邮戳' : '已收集邮戳') + ' · ' + trip.letter.stamp.name
+  })
   play('mail')
-  get('reward').textContent = (outcome.type === 'awarded' ? '获得邮戳' : '已收集邮戳') + ' · ' + trip.letter.stamp.name
   show('lighting')
 }
 
-function receipt() {
+async function receipt() {
+  await stampReady
   if (active !== 'lighting') return
   play('lamp')
   show('delivered')

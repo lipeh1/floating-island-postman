@@ -132,6 +132,13 @@ export function createJournal(hooks: Hooks) {
     } catch { failed() }
   })
   return {
+    sync() {
+      // 其他页面收集另一张卡时，保留正在对齐的镜头。
+      const before = angle
+      const aiming = collecting
+      select(current)
+      if (aiming && collecting) aim(before)
+    },
     open() {
       const first = views.find(v => !hooks.album().has(v.id)) ?? views[0]
       select(first)

@@ -55,6 +55,37 @@ function shelf(): Shelf {
 }
 
 describe('邮差手册', () => {
+  it('两个旧页面交错收集、盖章和修改角度时，保留收藏并且只有一次首次领取', () => {
+    const storage = shelf()
+    const first = new Album('beacon', storage)
+    const second = new Album('beacon', storage)
+    expect(first.registerStamp()).toBe(true)
+    second.collect('whale')
+    expect(new Album('beacon', storage).hasStamp).toBe(true)
+    expect(second.registerStamp()).toBe(false)
+    first.collect('sail')
+    second.remember('whale', .45)
+    first.collect('stars')
+    const restored = new Album('beacon', storage)
+    expect(restored.complete).toBe(true)
+    expect(restored.angle('whale')).toBe(.45)
+    expect(restored.hasStamp).toBe(true)
+  })
+
+  it('保留旧版的单条存档和角度，损坏的一张卡不影响其他收藏', () => {
+    const storage = shelf()
+    storage.setItem('postman:1:beacon', JSON.stringify({ stamped: true, cards: { whale: .6, sail: -99 } }))
+    const album = new Album('beacon', storage)
+    expect(album.hasStamp).toBe(true)
+    expect(album.count).toBe(1)
+    album.remember('whale', .2)
+    album.collect('stars')
+    const restored = new Album('beacon', storage)
+    expect(restored.angle('whale')).toBe(.2)
+    expect(restored.count).toBe(2)
+    expect(restored.hasStamp).toBe(true)
+  })
+
   it('飞行和取景共用收藏，刷新保留取景角度和邮戳且不会重复发奖', () => {
     const storage = shelf()
     const letter = selectLetter(null)
