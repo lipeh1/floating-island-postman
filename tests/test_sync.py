@@ -37,7 +37,10 @@ class ReleaseTest(unittest.TestCase):
         self.job.still_current = Mock(return_value=True)
         self.job.build = Mock()
         self.job.reserve = Mock(return_value=True)
+        self.job.running = Mock(return_value=True)
+        self.job.verify = Mock()
         self.job.start = Mock()
+        self.pending = self.root / "pending-release.json"
 
     def test_only_completed_main_push_from_this_repository(self):
         self.assertEqual(sync.approved(self.run_info, 1), REV)
@@ -153,9 +156,90 @@ class ReleaseTest(unittest.TestCase):
         self.job.start.assert_not_called()
 
     def test_failed_healthcheck_restores_previous_and_quarantines_revision(self):
-        self.job.start.side_effect = [RuntimeError("unhealthy"), None]
+        def start(revision):
+            self.job.active.return_value = revision
+            if revision == REV:
+                raise RuntimeError("unhealthy")
+
+        self.job.start.side_effect = start
         with self.assertRaisesRegex(RuntimeError, "unhealthy"):
             self.job.sync("sync")
         self.job.sync("sync")
         self.assertEqual(self.job.start.call_args_list, [call(REV), call(OLD)])
         self.job.build.assert_called_once_with(REV)
+        self.assertFalse(self.pending.exists())
+
+    def interrupt_switch(self, mounted):
+        def interrupted(_revision):
+            self.job.active.return_value = mounted
+            raise SystemExit("interrupted")
+
+        self.job.start.side_effect = interrupted
+        with self.assertRaises(SystemExit):
+            self.job.sync("sync")
+        self.assertTrue(self.pending.is_file())
+        self.job.start = Mock()
+        self.job.latest.reset_mock()
+
+    def test_recheck_after_crash_even_if_current_matches_before_fetching_main(self):
+        self.interrupt_switch(REV)
+        self.job.sync("sync")
+        self.job.latest.assert_not_called()
+        self.job.verify.assert_called_once_with(REV)
+        self.job.start.assert_not_called()
+        self.assertFalse(self.pending.exists())
+
+    def test_incomplete_switch_before_mount_keeps_previous_and_can_retry(self):
+        self.interrupt_switch(OLD)
+        self.job.sync("sync")
+        self.job.verify.assert_called_once_with(OLD)
+        self.assertFalse(self.pending.exists())
+        self.job.sync("sync")
+        self.job.start.assert_called_once_with(REV)
+
+    def test_busy_room_defers_rollback_until_reserved(self):
+        self.interrupt_switch(REV)
+        self.job.verify.side_effect = [RuntimeError("wrong version"), None]
+        self.job.reserve.return_value = False
+        self.job.sync("sync")
+        self.job.start.assert_not_called()
+        self.assertTrue(self.pending.exists())
+        self.job.reserve.return_value = True
+        self.job.sync("sync")
+        self.job.start.assert_called_once_with(OLD)
+        self.assertEqual((self.root / "failed-revision").read_text().strip(), REV)
+        self.assertFalse(self.pending.exists())
+
+    def test_recovery_after_interrupted_rollback_checks_previous_without_restarting(self):
+        self.interrupt_switch(REV)
+        self.job.verify.side_effect = [RuntimeError("unhealthy"), None]
+
+        def rolling_back(revision):
+            self.job.active.return_value = revision
+            raise SystemExit("interrupted")
+
+        self.job.start.side_effect = rolling_back
+        with self.assertRaises(SystemExit):
+            self.job.sync("sync")
+        self.assertTrue(self.pending.exists())
+        self.job.sync("sync")
+        self.assertEqual(self.job.verify.call_args_list, [call(REV), call(OLD)])
+        self.job.start.assert_called_once_with(OLD)
+        self.assertFalse(self.pending.exists())
+        self.assertEqual((self.root / "failed-revision").read_text().strip(), REV)
+
+    def test_missing_container_restores_previous_without_contacting_github(self):
+        self.interrupt_switch(None)
+        self.job.sync("sync")
+        self.job.latest.assert_not_called()
+        self.job.start.assert_called_once_with(OLD)
+        self.assertFalse(self.pending.exists())
+
+    def test_pending_switch_does_not_override_manual_change_or_run_in_check_or_stage(self):
+        self.interrupt_switch("f" * 40)
+        self.job.sync("stage")
+        self.job.sync("check")
+        with self.assertRaisesRegex(RuntimeError, "人工切换"):
+            self.job.sync("sync")
+        self.job.start.assert_not_called()
+        self.assertTrue(self.pending.exists())

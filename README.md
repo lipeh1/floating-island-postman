@@ -141,7 +141,7 @@ npm run preview
 
 修改服务器时另跑 `npm run build:host` 和 `npm run test:host`。独立站把文件的 SHA-256 校验值写到 `.local/host/runtime.json`，复制部署包时保留这份清单。CI 会用发布程序检查真实构建包和提交号。缺文件、内容损坏或版本不符时，缓存不能用于发布。站点启动时会再次核对清单，运行中静态资源丢失会让 `/party/healthz` 返回 503。
 
-修改自动更新程序时，用 Python 3.12 运行 `python3 -B -m unittest discover -s tests -p 'test_*.py'`，检查提交筛选、缓存损坏、空房切换和失败回退。普通玩家无需安装 Python。
+修改自动更新程序时，用 Python 3.12 运行 `python3 -B -m unittest discover -s tests -p 'test_*.py'`，检查提交筛选、缓存损坏、空房切换、中断复核和失败回退。脚本在切换之前记录新旧版本，重启后优先复核未完成的切换。回退也要确认运行中的房间空闲。操作细节见[独立服务器自动更新](server/deploy/README.md)。普通玩家无需安装 Python。
 
 ## 目录与美术
 
