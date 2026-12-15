@@ -8,7 +8,7 @@
 
 - `src/game/`：投递规则、派对模拟和协议，不依赖 DOM 或 Three.js。
 - `src/party/`：派对界面、输入、练习和联机客户端。
-- `api/party.ts`、`server/`：房间入口与实时同步，开发、预览和生产共用房间逻辑。`server/start.ts` 和 `server/compose.yaml` 支持独立服务器的 `/party/` 路径。
+- `api/party.ts`、`server/`：房间入口与实时同步，开发、预览和生产共用房间逻辑。`src/game/partySites.ts` 管理正式入口与邀请链接。`server/start.ts` 和 `server/compose.yaml` 支持独立服务器的 `/party/` 路径。`server/deploy/` 存放发布程序和运维说明。
 - `src/scene/`：模型加载、场景、镜头、灯光和拾取。
 - `src/content/`：信件、邮箱、邮戳、角色和事件提示。
 - `assets/blender/`：可编辑的 Blender 源工程。
@@ -36,4 +36,4 @@
 - `npm run typecheck`、`npm test`、`npm run build`：合入前必跑。修改脚本时同步更新 CI 和 README。
 - `npm run build:host`、`npm run test:host`：构建和验证独立站点，`npm run start:host` 在本机启动子目录服务。
 - `npm run preview`：试玩生产构建。用 `npm run test:browser` 验收真实模型、双人加入与同步、房主移交、键盘和窄屏触摸，同时检查旧故事的错投重试、正确送达和重复操作。报告没实际验证的浏览器或设备。
-- GitHub Actions 负责 PR 检查。Vercel 从 `dist` 部署，PR 用于预览，`main` 用于生产。未经明确授权，不创建远端仓库、推送或发布。
+- GitHub Actions 检查 PR 和 `main` 推送。Vercel 从 `dist` 部署，PR 用于预览，`main` 用于生产。腾讯云只更新通过主分支检查的提交，两个正式入口共用腾讯云房间。修改发布流程时另跑 `python3 -B -m unittest discover -s tests -p 'test_*.py'`。未经明确授权，不创建远端仓库、推送或发布。

@@ -4,13 +4,15 @@
 
 在一座纸做的小岛上，和朋友合力救船，或是抢皇冠、涂地盘、跳起来穿过云环。2–8 人用浏览器就能开房，每局最多 3 分钟。一个人也能和电脑玩，或从大厅的信封进入[单人故事《浮岛邮差》](#单人故事浮岛邮差)。
 
-[本地试玩](#本地试玩) · [在独立服务器上运行](#在独立服务器上运行) · [贡献一封信](#贡献一封信和一枚-svg-邮戳)
+[本地试玩](#本地试玩) · [在独立服务器上运行](#在独立服务器上运行) · [双站发布](#pr-预览与双站发布) · [贡献一封信](#贡献一封信和一枚-svg-邮戳)
 
 ![大厅中选中皇冠追逐，戴着皇冠的船长企鹅站在伙伴们中间](docs/party.jpg)
 
 ## 和朋友玩
 
 手机请横握。第一次上岛可以先试玩「彩岛争夺」，走过地块就能染色，跑到对手的地盘中间再点「泼彩」。
+
+**两个正式入口能一起玩。** 你可以在 Vercel 开房，朋友在腾讯云输入同一个房间码加入，反过来也可以。两端分享的邀请链接都指向腾讯云。角色、音效偏好和邮差收藏保存在各自站点的浏览器存储里，换入口不会同步这些记录。
 
 1. 在大厅选玩法。点小动物或左右箭头选角色，点昵称改名。
 2. 点「创建房间」，再点左上角房间码，把邀请链接发给朋友。朋友也可以点「加入房间」，输入六位房间码。无需注册。
@@ -127,7 +129,9 @@ npm run test:browser
 npm run preview
 ```
 
-首次跑浏览器测试时安装一次 Chromium。Linux 缺少系统依赖时使用 `npx playwright install --with-deps --only-shell chromium`。浏览器测试会在本机 4182 端口启动独立的生产预览，检查模型加载和重试、四种玩法与同房切换、两人加入与同步、房主移交、横竖屏切换、多点触摸、穿环、错投重试、重复输入、手册存档和明信片下载。手动试玩时打开 `npm run preview` 打印的链接，观察派对船灯和旧故事的灯室与窗户。
+首次跑浏览器测试时安装一次 Chromium。Linux 缺少系统依赖时使用 `npx playwright install --with-deps --only-shell chromium`。浏览器测试会在本机 4182 端口启动独立的生产预览，检查模型加载和重试、四种玩法与同房切换、两人加入与同步、房主移交、横竖屏切换、多点触摸、穿环、错投重试、掉帧后的点灯回执、重复输入、手册存档和明信片下载。手动试玩时打开 `npm run preview` 打印的链接，观察派对船灯和旧故事的灯室与窗户。
+
+修改服务器时另跑 `npm run build:host` 和 `npm run test:host`。修改自动更新程序时，用 Python 3.12 运行 `python3 -B -m unittest discover -s tests -p 'test_*.py'`，检查提交筛选、空房切换和失败回退。普通玩家无需安装 Python。
 
 ## 目录与美术
 
@@ -182,19 +186,25 @@ handle @island_party {
 
 检查 `/party/healthz` 返回 `ok`，再从两个窗口验证邀请链接和房间。`/party?room=ABCDEF` 会保留房间码并跳转到 `/party/?room=ABCDEF`。房间由单个进程托管，重启容器会中断当前对局。升级时宜保留上一份构建并选择没有玩家在线的时段。
 
-## PR 预览与上线
+## PR 预览与双站发布
 
-[GitHub Actions](.github/workflows/checks.yml) 在 PR 上安装锁定依赖，执行类型检查、单元和资源测试、生产构建、浏览器测试和独立服务器子目录测试。独立服务器需要单独发布上面的构建包，合并代码不会替换运行中的容器。
+1. 从功能分支向 `main` 开 PR。[GitHub Actions](.github/workflows/checks.yml) 跑类型检查、模拟与资源测试、发布脚本测试、两种生产构建、Chromium 试玩和房间服务测试。Vercel 在 PR 中提供预览链接。预览站和本机使用各自的房间。
+2. 合入 `main` 后，Vercel 从 GitHub 拉取该提交，通过类型检查与单元测试后发布 `dist/`。腾讯云每三分钟检查一次同一分支最新推送的 CI 结果。全部通过才会按完整提交号下载源码，构建并测试 `/party/` 版本。
+3. 腾讯云等所有房间空闲后才切换，包括断线后保留座位的 20 秒。新容器未通过健康检查或公网版本不符时，发布程序会尝试自动恢复上一版。更新只替换游戏容器，IP 根路径上的原站不变。
 
-### 可选的 Vercel 托管
+两个站点各自完成构建，短时间内可能显示不同版本。对照 [Vercel 版本号](https://floating-island-postman.vercel.app/version.txt)、[腾讯云版本号](https://43.142.185.77/party/version.txt) 和 [主分支检查结果](https://github.com/lipeh1/floating-island-postman/actions/workflows/checks.yml) 即可确认进度。如果浏览器检查失败，腾讯云会保留旧版，Vercel 可能已经更新。改联机协议时要兼容上一版客户端。
 
-本仓库已接入 Vercel。若要在自己的账号启用托管，在 Vercel 导入 GitHub 仓库，选择根目录和 [Vite 预设](https://vercel.com/docs/frameworks/frontend/vite)，使用 `npm run build`，输出目录为 `dist`，生产分支设为 `main`。仓库包含 [vercel.json](vercel.json)。
+### 联机服务
 
-启用 [Vercel 的 GitHub 集成](https://vercel.com/docs/git/vercel-for-github) 后，从功能分支向 `main` 开 PR，可在 PR 中打开预览链接。检查通过并合并后，Vercel 会构建 `main` 并更新生产站点。GitHub Actions 本身不执行部署。
+两个正式页面都直接连接 `wss://43.142.185.77/party/api/party`。房间只在腾讯云的游戏进程中保存，无需账号或数据库。主动退出会释放座位，异常断线会自动重连。服务器重启会清空内存中的房间。联机服务暂时不可用时仍可单人练习和送信。
 
-多人联机需要一并部署 `api/party.ts`，并开启 [Vercel Functions 的 WebSocket 支持所需的 Fluid compute](https://vercel.com/docs/functions/websockets)。仅托管静态文件时可以玩练习与送信。房间暂存在函数进程内，无需账号、数据库或第三方实时服务。主动退出会释放座位，意外断线时客户端会重试，原进程最多保留座位 20 秒。
+在自己的 Vercel 账号中，导入仓库并选择根目录、[Vite 预设](https://vercel.com/docs/frameworks/frontend/vite) 和 `main` 生产分支。[vercel.json](vercel.json) 已声明构建命令和输出目录。[Git 集成](https://vercel.com/docs/git/vercel-for-github) 负责预览与生产发布。独立预览用 `api/party.ts` 与 [支持 WebSocket 的 Vercel Functions](https://vercel.com/docs/functions/websockets)，房间受函数实例生命周期限制。
 
-这是给朋友短局试玩的实现。单条连接配置的最长时长为 300 秒，客户端约在第 4 分钟主动续接，收到新快照后切换。连接可能被分配到其他函数实例，部署切换和进程回收也可能令房间失效。找不到房间时，请让房主重新开房并发送新链接。大规模并发或需要跨实例续局的部署，应增加共享房间存储与跨实例消息转发。
+若要让自己的两个站点共用房间，修改 [partySites.ts](src/game/partySites.ts) 里的正式前端来源和带路径的游戏地址。服务只在指定的主机与路径上接受这个额外的 HTTPS 来源。其他副本默认连接本站，复制代码不会让测试玩家加入正式房间。
+
+### 腾讯云自动更新
+
+服务器只需读取公开仓库，不需要保存 GitHub 令牌、给 GitHub 配 SSH 私钥或对外开放部署端口。[安装、验证与回退说明](server/deploy/README.md) 介绍了首次接入方式。日常只需合入 `main`。修改发布程序和 Compose 模板时单独在服务器上复核并安装。
 
 ## 许可
 
