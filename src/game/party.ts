@@ -146,6 +146,7 @@ export function ground(world: World, p: Point, w: Weather) {
 }
 
 export function interaction(world: World, p: Player, w: Weather) {
+  if (!p.hp || !p.online) return { kind: 'none' } as const
   const friend = world.players.find(other => other.online && !other.hp && distance(other, p) < 1.85)
   if (friend) return { kind: 'revive', friend } as const
   if (p.hook >= 0) return { kind: 'unhook' } as const
@@ -204,11 +205,14 @@ function hurt(world: World, p: Player) {
 }
 
 function reward(world: World, p: Player, w: Weather, random: () => number) {
+  const { target } = lightProgress(world)
+  const capacity = p.bot ? Math.min(target, world.goal - 3) : target
+  // 即使电脑被风吹进金圈，最后三点灯火也由真人补齐。
+  if (p.bot && world.total >= capacity) return
   if (p.star && distance(p, dock) < 1.68) {
     if (p.star === 2) world.repaired++
-    const { target } = lightProgress(world)
-    const surplus = world.total + p.star > target
-    world.total = Math.min(target, world.total + p.star)
+    const surplus = world.total + p.star > capacity
+    world.total = Math.min(capacity, world.total + p.star)
     p.score += p.star
     p.star = 0
     if (surplus || p.score % 3 === 0) p.hp = Math.min(MAX_HP, p.hp + 1)

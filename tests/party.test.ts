@@ -147,14 +147,32 @@ it('鲸鱼载客往返并带回三倍金星，空投会给出护盾和加速', (
 })
 
 it('完整模拟一局练习，电脑会合作但不会替玩家完成目标', () => {
-  const g = play()
-  g.players[1]!.bot = true
-  for (let i = 0; i < LENGTH / STEP; i++) {
+  const g = lobby()
+  seat(g, '海盐', 'penguin')
+  seat(g, '伙伴', 'bunny', true)
+  startRound(g, fixed)
+  for (let i = 0; i < (LENGTH + 3) / STEP; i++) {
     advance(g, new Map([[2, botInput(g, g.players[1]!)]]), fixed)
   }
   expect(g.players[1]!.score).toBeGreaterThan(0)
   expect(g.phase).toBe('lost')
   expect(g.total).toBeLessThan(g.goal)
+})
+
+it('即使电脑带着金星被风吹进终点，也不能代送最后的三点灯火', () => {
+  const g = play()
+  const bot = g.players[1]!
+  g.time = LENGTH - 3
+  g.total = g.goal - 4
+  Object.assign(bot, dock, { bot: true, star: 3 })
+  step(g)
+  expect(g.total).toBe(g.goal - 3)
+  bot.star = 3
+  step(g)
+  expect(g.total).toBe(g.goal - 3)
+  Object.assign(g.players[0]!, dock, { star: 3 })
+  step(g)
+  expect(g.total).toBe(g.goal)
 })
 
 it('每场增开一盏灯，早到的额外星可以回血，落后的队伍能补送', async () => {
