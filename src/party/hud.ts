@@ -1,6 +1,6 @@
 import { notices } from '../content/party'
 import { LENGTH, LIMIT, weatherAt } from '../game/archipelago'
-import { interaction, WET_LIMIT } from '../game/party'
+import { interaction, lightProgress, WET_LIMIT } from '../game/party'
 import type { createSound } from '../sound'
 import { byId } from './controls'
 import type { Session } from './session'
@@ -24,6 +24,7 @@ export function hud(play: ReturnType<typeof createSound>, say: (message: string)
 
   function reset() {
     result.close()
+    delete document.body.dataset.finish
     finish = 0
     ended = false
     last = { hp: 3, carried: 0, total: 0, wave: -1, saves: 0, round: -1 }
@@ -34,15 +35,16 @@ export function hud(play: ReturnType<typeof createSound>, say: (message: string)
     byId('again').hidden = me !== host
     byId('waiting').hidden = me === host
     if (!finish) {
+      document.body.dataset.finish = game.phase
       play(game.phase === 'win' ? 'lamp' : 'miss')
-      finish = now + (matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 1700)
+      finish = now + (matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : game.phase === 'win' ? 2250 : 1200)
       text('countdown', game.phase === 'win' ? '灯塔亮了！' : '派对结束')
       byId('countdown').hidden = false
     }
     if (now < finish || ended) return
     ended = true
     text('resultTitle', game.phase === 'win' ? '全员获救！' : game.time < LENGTH ? '全队都倒下了' : '星光还差一点')
-    const summary = '运回 ' + game.total + ' / ' + game.goal + ' 颗星 · '
+    const summary = '点亮 ' + lightProgress(game).lit + ' / 6 盏灯 · '
     text('summary', summary + (game.phase === 'win' ? '灯塔为救援船照亮了路。'
       : game.time < LENGTH ? '下次靠近倒下的伙伴，按互动救起。' : '分头收集星星，带回北边的金圈。'))
     const results = byId('achievements')
@@ -92,11 +94,14 @@ export function hud(play: ReturnType<typeof createSound>, say: (message: string)
       return
     }
 
-    text('score', game.total + ' / ' + game.goal)
+    const { lit, target } = lightProgress(game)
+    text('score', game.total + ' / ' + target)
     text('timer', time(Math.max(0, Math.min(LENGTH, Math.ceil(LENGTH - game.time)))))
-    text('objective', !me.hp ? '倒下了，等伙伴靠近救援' :
-      me.star ? (me.star === 2 ? '齿轮在手' : '拿到星星') + '，带回北边金圈' :
-      game.total >= game.goal ? '灯塔已亮，撑到救援抵达' : '碰星星，送到北边金圈')
+    const full = game.total >= target
+    text('objective', !me.hp ? '倒下了，等伙伴救援' :
+      me.star === 2 ? '带齿轮回北边金圈修灯' :
+      full ? '已亮 ' + lit + '/6 盏 · 继续运星可回血' :
+      me.star ? '拿到星星，带回北边金圈' : '碰星星，送到北边金圈')
     const beginning = game.time < 0
     byId('countdown').hidden = !beginning
     if (beginning) text('countdown', String(Math.ceil(-game.time)))
@@ -110,7 +115,8 @@ export function hud(play: ReturnType<typeof createSound>, say: (message: string)
     if (last.hp > me.hp) { play('miss'); say(me.hp === 0 ? '向伙伴发出求救吧' : '落水了，短暂护盾已开启') }
     if (last.total < game.total) {
       play('star')
-      if (last.total < game.goal && game.total >= game.goal) say('灯塔点亮！继续坚持到救援抵达')
+      if (last.total < game.goal && game.total >= game.goal) say('六盏灯全部点亮，等救援船靠岸！')
+      else if (Math.floor(last.total * 6 / game.goal) < lit) say('第 ' + lit + ' 盏灯亮了！')
     } else if (last.carried < me.star) play('breeze')
     if (last.saves < me.saves) { play('mail'); say('伙伴重新站起来了！') }
     if (last.hp === 0 && me.hp > 0) say('伙伴救起了你！')

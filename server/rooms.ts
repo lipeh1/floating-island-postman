@@ -146,7 +146,13 @@ export function attachParty(server: UpgradeServer) {
         oldSocket?.close(4001)
         room.game.players.find(p => p.id === member!.id)!.online = true
       } else {
-        const player = seat(room.game, cmd.name || '海岛客' + (room.members.length + 1), cmd.animal)
+        const base = cmd.name || '海岛客'
+        let name = base
+        let suffix = 1
+        while (room.game.players.some(p => p.name === name)) {
+          name = Array.from(base).slice(0, 7).join('') + ++suffix
+        }
+        const player = seat(room.game, name, cmd.animal)
         if (!player) return refuse('full')
         member = { id: player.id, token: randomBytes(18).toString('hex'), socket: ws, until: 0,
           input: { x: 0, z: 0 }, inputAt: now }

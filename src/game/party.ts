@@ -1,5 +1,5 @@
 import {
-  STEP, LENGTH, LIMIT, events, hexes, posts, crateSpawns, dock, highGround, distance,
+  STEP, LENGTH, WAVE, LIMIT, events, hexes, posts, crateSpawns, dock, highGround, distance,
   weatherAt, tileAt, tileY, floorY, onWhale, normalize, shuffled,
   type Animal, type Point, type Emote, type Weather, type EventName,
 } from './archipelago.js'
@@ -54,6 +54,16 @@ export const DASH_DELAY = 3.2
 export const WET_LIMIT = 2.5
 export const MAX_HP = 3
 
+// 每一场只开放一盏新灯，漏掉的灯可以在后续事件中补上。
+export function lightProgress(world: World) {
+  const quota = world.goal / events.length
+  const available = Math.min(events.length, 1 + Math.floor(Math.max(0, world.time) / WAVE))
+  return {
+    lit: quota ? Math.floor(world.total / quota) : 0,
+    target: available * quota,
+  }
+}
+
 export function lobby(): World {
   return {
     phase: 'lobby', time: 0, round: 0, players: [], schedule: [], cracks: [], pickups: [],
@@ -63,15 +73,15 @@ export function lobby(): World {
 
 export type Identity = Pick<Player, 'id' | 'name' | 'animal' | 'bot' | 'online'>
 
-function spawn(id: number) {
-  const angle = (id - 1) * Math.PI * 2 / LIMIT
-  return { x: Math.sin(angle) * 1.45, z: Math.cos(angle) * 1.45 }
-}
+const startingPositions = [
+  { x: 0, z: 1.36 }, { x: 1.54, z: .47 }, { x: -1.54, z: .47 }, { x: 0, z: -1.4 },
+  { x: -2.93, z: -1.7 }, { x: 2.93, z: -1.7 }, { x: -4.24, z: 2.12 }, { x: 4.24, z: 2.12 },
+]
 
 function makePlayer(profile: Identity): Player {
   const { id, name, animal, bot, online } = profile
   return {
-    id, name, animal, bot, online, ...spawn(id), y: 0, vx: 0, vy: 0, vz: 0, yaw: 0,
+    id, name, animal, bot, online, ...startingPositions[id - 1]!, y: 0, vx: 0, vy: 0, vz: 0, yaw: 0,
     hp: MAX_HP, star: 0, score: 0, saves: 0, hook: -1, wet: 0, shield: -4, boost: -4,
     dash: -4, nextDash: -4, flash: -4, emote: null, emoteEnd: -4,
   }
@@ -82,7 +92,10 @@ export function seat(world: World, name: string, animal: Animal, bot = false) {
   let id = 1
   while (world.players.some(p => p.id === id)) id++
   const player = makePlayer({ id, name, animal, bot, online: true })
-  if (world.phase === 'play') player.shield = world.time + 4
+  if (world.phase === 'play') {
+    Object.assign(player, startingPositions[(id - 1) % 4])
+    player.shield = world.time + 4
+  }
   world.players.push(player)
   return player
 }
@@ -115,7 +128,7 @@ export function startRound(world: World, random = Math.random) {
   const deck = shuffled(events, random)
   const cracks = shuffled([0, 2, 3, 4, 5, 6, 8, 10, 12, 13, 14, 15, 16, 17, 18], random).slice(0, 6)
   Object.assign(world, lobby(), { phase: 'play', players: crew, time: -3, round: world.round + 1,
-    schedule: deck, cracks, goal: 10 + 6 * people })
+    schedule: deck, cracks, goal: (2 + Math.ceil(people * 1.75)) * events.length })
   const w = weatherAt(world)
   for (let i = 0; i < Math.min(9, 4 + people); i++) {
     world.pickups.push({ ...starSite(world, w, random), type: 'star', ready: 0 })
@@ -180,7 +193,7 @@ function hurt(world: World, p: Player) {
     p.shield = world.time + 4
   }
   p.vx = p.vy = p.vz = p.wet = 0
-  const home = spawn(p.id)
+  const home = startingPositions[(p.id - 1) % 4]!
   p.x = home.x
   p.z = home.z
   p.y = 1.7
@@ -193,10 +206,12 @@ function hurt(world: World, p: Player) {
 function reward(world: World, p: Player, w: Weather, random: () => number) {
   if (p.star && distance(p, dock) < 1.68) {
     if (p.star === 2) world.repaired++
-    world.total += p.star
+    const { target } = lightProgress(world)
+    const surplus = world.total + p.star > target
+    world.total = Math.min(target, world.total + p.star)
     p.score += p.star
     p.star = 0
-    if (world.total >= world.goal || p.score % 3 === 0) p.hp = Math.min(MAX_HP, p.hp + 1)
+    if (surplus || p.score % 3 === 0) p.hp = Math.min(MAX_HP, p.hp + 1)
     return
   }
   for (const item of world.pickups) {
@@ -350,7 +365,7 @@ export function botInput(world: World, p: Player): Input {
   const down = nearest(p, world.players.filter(other => other.online && !other.hp))
   const stars = world.pickups.filter(item => world.time >= item.ready && floorY(item, w) >= 0
     && item.type !== 'gold' && item.type !== 'speed' && item.type !== 'shield')
-  const bank = p.star && world.total + p.star <= world.goal - 3
+  const bank = p.star && world.total + p.star <= Math.min(lightProgress(world).target, world.goal - 3)
   let target: Point | undefined = down ?? (bank ? dock : !p.star ? nearest(p, stars) : undefined)
   if (down && distance(p, down) < 1.8) return { ...idle, use: true }
   if (w.event === 'tide' && w.active && !down) {

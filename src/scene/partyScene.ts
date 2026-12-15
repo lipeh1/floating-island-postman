@@ -7,6 +7,7 @@ import type { Player, World } from '../game/party'
 import { makeActor, partyAssets, shadow, type Copy } from './partyAssets'
 import { frontIsland, partyBoard } from './partyBoard'
 import { partySky } from './partySky'
+import { rescue } from './rescue'
 
 const marks = [
   { x: -.355, z: 1.23, angle: -.101, scale: 1.47 },
@@ -82,6 +83,7 @@ export async function createPartyScene({ canvas, day, night, labels, lost }: Vie
   const camera = new OrthographicCamera(-1, 1, 1, -1, .1, 90)
   const menu = cast(copy)
   const stage = partyBoard(copy, labels)
+  const finale = rescue(copy)
   const sky = partySky(copy, day, night)
   const fill = new HemisphereLight(0xfffeff, 0xadc2ff, 1.95)
   const sun = new DirectionalLight(0xffefc8, 2.61)
@@ -93,7 +95,7 @@ export async function createPartyScene({ canvas, day, night, labels, lost }: Vie
   sun.shadow.radius = 2.3
   const rim = new DirectionalLight(0xffede1, 1.34)
   rim.position.set(3, 5, -6)
-  scene.add(fill, sun, rim, menu.root, stage.root, sky.root)
+  scene.add(fill, sun, rim, menu.root, stage.root, sky.root, finale.root)
 
   const renderer = new WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'high-performance' })
   renderer.shadowMap.enabled = true
@@ -115,7 +117,7 @@ export async function createPartyScene({ canvas, day, night, labels, lost }: Vie
     renderer.setPixelRatio(Math.min(devicePixelRatio, 2, Math.sqrt(2300000 / (innerWidth * innerHeight))))
     renderer.setSize(innerWidth, innerHeight, false)
   }
-  function frameCamera(home: boolean, player: Player | undefined, dt: number) {
+  function frameCamera(home: boolean, player: Player | undefined, dt: number, winner: boolean) {
     const tall = ratio <= 1.08
     // 竖屏上方显示房间与进度，下方留给摇杆和事件提示。
     const topPad = innerHeight <= 625 ? 120 : 153
@@ -123,12 +125,14 @@ export async function createPartyScene({ canvas, day, night, labels, lost }: Vie
     const usable = Math.max(innerHeight * .47, innerHeight - topPad - bottomPad)
     const boardHeight = tall ? Math.max(16.45 * innerHeight / usable, 15.15 / ratio)
       : Math.max(innerHeight < 630 ? 22.95 : 20.45, 20.9 / ratio)
-    const height = home
+    const height = winner ? (tall ? Math.max(22, 11 / ratio) : Math.max(11.47, 17.2 / ratio)) : home
       ? tall ? Math.max(18.42, 10.55 / ratio) : Math.max(10.33, 16.54 / ratio)
       : boardHeight
     const width = height * ratio
-    const angle = home ? .302 : .935
-    if (home) {
+    const angle = home || winner ? .302 : .935
+    if (winner) {
+      target.set(tall ? 0 : -width * .181, tall ? 1.12 - height * .248 : 1.165, 0)
+    } else if (home) {
       target.set(tall ? 0 : -width * .181, tall ? 1.04 - height * .039 : .924, 0)
     } else if (player) {
       const destination = MathUtils.clamp(player.x * .67, Math.min(0, width * .5 - 10.32),
@@ -160,23 +164,30 @@ export async function createPartyScene({ canvas, day, night, labels, lost }: Vie
     const dt = Math.min(.125, (now - prev) / 1000)
     const t = reduced.matches ? 0 : now / 1000
     prev = now
-    frameCamera(home, player, dt)
+    const winner = game?.phase === 'win'
+    frameCamera(home, player, dt, winner)
     menu.root.visible = home
-    stage.root.visible = !home
+    stage.root.visible = !home && !winner
+    finale.root.visible = winner
+    labels.hidden = winner || home
+    if (!winner) finale.reset()
     let dark = 0
     if (home) {
       if (!lastHome) stage.clear()
       menu.update(selected, t, dt, reduced.matches)
+    } else if (winner) {
+      dark = .64
+      finale.update(game, t, reduced.matches)
     } else {
       dark = stage.update(game, player, camera, t, dt)
     }
-    fill.intensity = 1.87 - dark * 1.18
-    sun.intensity = 2.66 - dark * 2.27
+    fill.intensity = winner ? 1.88 : 1.87 - dark * 1.18
+    sun.intensity = winner ? 3.23 : 2.66 - dark * 2.27
     rim.intensity = 1.29 + .5 * dark
     fill.color.setRGB(1 - dark * .59, 1 - dark * .22, 1)
     sun.color.setRGB(1 - dark * .576, .88 - dark * .431, .645 + dark * .355)
     fog.color.copy(dayHue).lerp(nightHue, dark)
-    sky.update(t, camera, home, dark)
+    sky.update(t, camera, home || winner, dark)
     if (dirty || home !== lastHome || now - shadowTime > (home ? 84 : 48)) {
       renderer.shadowMap.needsUpdate = true
       shadowTime = now

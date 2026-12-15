@@ -45,7 +45,7 @@ it('派对模型包含独立灯室、手脚、岛屿和事件道具，所有部�
   expect(meshes.map(n => n.getName())).toEqual(expect.arrayContaining([
     ...animals.flatMap(a => ['', 'Left', 'Right', 'LeftFoot', 'RightFoot'].map(part => a + part)),
     'Meadow', 'Beacon', 'Lantern', 'Tile0', 'Tile1', 'Tile2', 'Outcrop', 'Anchor', 'Crate',
-    'Spark', 'Heart', 'Bolt', 'Cog', 'Twister', 'Drop', 'Ferry', 'Gull', 'Balloon',
+    'Spark', 'Heart', 'Bolt', 'Cog', 'Twister', 'Drop', 'Ferry', 'Gull', 'Balloon', 'Wick', 'Sconce', 'Lifeboat',
   ]))
   expect(meshes.every(n => n.getMesh()!.listPrimitives().every(p => p.getAttribute('COLOR_0')))).toBe(true)
   expect((await readFile('assets/blender/party.blend')).length).toBeGreaterThan(10000)

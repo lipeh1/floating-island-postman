@@ -1,12 +1,12 @@
 import {
   AdditiveBlending, CircleGeometry, DoubleSide, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial,
-  OrthographicCamera, RingGeometry, Vector3,
+  OrthographicCamera, PointLight, RingGeometry, Vector3,
 } from 'three'
 import { crewColors, reactions } from '../content/party'
 import {
   dock, floorY, hexes, highGround, posts, tileAt, tileY, weatherAt, type Point, type Weather,
 } from '../game/archipelago'
-import { ground, type Player, type World } from '../game/party'
+import { ground, lightProgress, type Player, type World } from '../game/party'
 import { circle, glow, makeActor, shadow, type Copy } from './partyAssets'
 
 function at(group: Group, point: Point, y: number) {
@@ -215,6 +215,22 @@ export function partyBoard(copy: Copy, labels: HTMLElement) {
   tower.root.position.set(0, 0, -6.95)
   tower.root.scale.setScalar(.836)
   root.add(tower.root)
+  const lamps = Array.from({ length: 6 }, (_, i) => {
+    const post = copy('Sconce')
+    const wick = copy('Wick')
+    const glass = wick.children[0] as Mesh
+    const mat = (glass.material as MeshStandardMaterial).clone()
+    glass.material = mat
+    const shine = glow('#ffc146', 2.05, .94)
+    shine.position.y = .65
+    post.add(wick, shine)
+    const x = (i < 3 ? -1 : 1) * (1.41 + (i % 3) * 1.11)
+    post.position.set(x, 0, -7.64)
+    root.add(post)
+    return { post, mat, shine }
+  })
+  const torch = new PointLight(0x9be8ff, 0, 5)
+  root.add(torch)
   const bank = circle(1.58, '#fff9ac', .125)
   const target = circle(1.448, '#ff9722', .046)
   const gem = copy('Spark')
@@ -263,6 +279,18 @@ export function partyBoard(copy: Copy, labels: HTMLElement) {
     const finished = game.phase === 'win'
     const lit = game.goal > 0 ? Math.min(1, game.total / game.goal) : .45
     const fog = finished ? .68 : dark ? w.intensity * .92 : .09 * lit
+    const progress = lightProgress(game)
+    lamps.forEach(({ post, mat, shine }, index) => {
+      const active = !dark && index < progress.lit
+      post.position.y = tileY(tileAt(post.position), w)
+      post.visible = post.position.y > -1
+      mat.color.setScalar(active ? 1 : .095)
+      mat.emissive.set(active ? '#ffa924' : '#000000')
+      mat.emissiveIntensity = 1.55
+      shine.visible = active
+    })
+    torch.position.set(local.x, local.y + 2.5, local.z)
+    torch.intensity = dark ? w.intensity * 11 : 0
     tiles.forEach(tile => tile.update(w, t))
     tower.root.position.y = tileY(1, w)
     tower.power(finished ? 1.56 : dark ? .04 : lit + .147)
@@ -325,11 +353,11 @@ export function partyBoard(copy: Copy, labels: HTMLElement) {
   return { root, update, clear }
 }
 
-export function frontIsland(copy: Copy) {
+export function frontIsland(copy: Copy, power = .65) {
   const root = new Group()
   root.add(copy('Meadow'))
   const beacon = lighthouse(copy)
-  beacon.power(.65)
+  beacon.power(power)
   beacon.root.position.set(2.55, 0, -1.39)
   beacon.root.scale.setScalar(.92)
   root.add(beacon.root)

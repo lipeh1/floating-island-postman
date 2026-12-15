@@ -156,3 +156,29 @@ it('完整模拟一局练习，电脑会合作但不会替玩家完成目标', (
   expect(g.phase).toBe('lost')
   expect(g.total).toBeLessThan(g.goal)
 })
+
+it('每场增开一盏灯，早到的额外星可以回血，落后的队伍能补送', async () => {
+  const { lightProgress } = await import('../src/game/party')
+  const game = play('night')
+  const player = game.players[0]!
+  const quota = game.goal / 6
+  Object.assign(player, dock)
+  for (let i = 0; i < quota; i++) {
+    player.star = 1
+    step(game)
+  }
+  expect(lightProgress(game)).toEqual({ lit: 1, target: quota })
+  player.hp = 1
+  player.star = 3
+  step(game)
+  expect(player.hp).toBe(2)
+  expect(game.total).toBe(quota)
+  expect(player.score).toBe(quota + 3)
+  game.time = 2 * WAVE
+  expect(lightProgress(game)).toEqual({ lit: 1, target: 3 * quota })
+  for (let i = 0; i < 2 * quota; i++) {
+    player.star = 1
+    step(game)
+  }
+  expect(lightProgress(game).lit).toBe(3)
+})
