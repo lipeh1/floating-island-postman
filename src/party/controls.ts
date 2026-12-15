@@ -42,7 +42,9 @@ export function controls(active: () => boolean, explain: () => void) {
     faces.append(button)
   })
   emote.onclick = toggleFaces
-  function releaseStick() {
+  function releaseStick(event?: PointerEvent) {
+    // 第二个触点也会收到隐式捕获和松开事件。只有操纵手指或全局重置能归中。
+    if (event && event.pointerId !== pointer) return
     pointer = undefined
     joystick = { x: 0, z: 0 }
     knob.style.transform = ''
