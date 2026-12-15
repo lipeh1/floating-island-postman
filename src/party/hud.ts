@@ -1,7 +1,7 @@
 import { duration, inkColors, mark, notices, parties } from '../content/party'
 import { LENGTH, LIMIT, STEP, weatherAt } from '../game/archipelago'
 import { crownSeconds, gateCount, highGate, laps, roundSeconds, standings, type Mode } from '../game/contests'
-import { interaction, lightProgress, WET_LIMIT } from '../game/party'
+import { interaction, lightProgress, resultFor, WET_LIMIT } from '../game/party'
 import { gamePath } from '../paths'
 import type { createSound } from '../sound'
 import { byId } from './controls'
@@ -28,10 +28,10 @@ function icon(id: string, mode: Mode) {
 }
 
 function contestResults(session: Session) {
-  const { game, me } = session
+  const { game, local } = session
   const results = byId('achievements')
   const rows = game.contest.results
-  const mine = rows.find(p => p.id === me && p.name === session.local.name)
+  const mine = resultFor(rows, local)
   const tied = rows.filter(p => p.rank === 1).length > 1
   const title = !mine ? '本局结束' : mine.rank === 1 ? (tied ? '并列第一！' : '你赢了！') : '第 ' + mine.rank + ' 名'
   text('resultTitle', title)
@@ -75,10 +75,12 @@ export function hud(play: ReturnType<typeof createSound>, say: (message: string)
     byId('waiting').hidden = me === host
     if (!finish) {
       document.body.dataset.finish = contest ? 'contest' : game.phase
-      const won = contest ? game.contest.results.some(p => p.id === me && p.rank === 1) : game.phase === 'win'
+      const won = contest ? resultFor(game.contest.results, session.local)?.rank === 1
+        : game.phase === 'win' && !!resultFor(game.rescueResults, session.local)
+      byId('savePhoto').hidden = contest || !won
       play(won ? 'lamp' : 'miss')
       finish = now + (matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : contest ? 850 : won ? 2250 : 1200)
-      text('countdown', contest ? (won ? '第一名！' : '本局结束') : won ? '灯塔亮了！' : '派对结束')
+      text('countdown', won ? (contest ? '第一名！' : '灯塔亮了！') : '本局结束')
       byId('countdown').hidden = false
     }
     if (now < finish || ended) return
@@ -92,18 +94,20 @@ export function hud(play: ReturnType<typeof createSound>, say: (message: string)
     byId(me === host ? 'again' : 'return').focus()
   }
 
-  function rescueResults({ game, me }: Session) {
-    text('resultTitle', game.phase === 'win' ? '全员获救！' : game.time < LENGTH ? '全队都倒下了' : '星光还差一点')
+  function rescueResults({ game, local }: Session) {
+    const rows = game.rescueResults
+    const mine = resultFor(rows, local)
+    text('resultTitle', !mine ? '本局结束' : game.phase === 'win' ? '全员获救！' : game.time < LENGTH ? '全队都倒下了' : '星光还差一点')
     const summary = '点亮 ' + lightProgress(game).lit + ' / 6 盏灯 · '
     text('summary', summary + (game.phase === 'win' ? '灯塔为救援船照亮了路。'
       : game.time < LENGTH ? '下次靠近倒下的伙伴，按互动救起。' : '分头收集星星，带回北边的金圈。'))
     const results = byId('achievements')
     results.replaceChildren()
-    const relay = game.players.some(p => p.passes)
-    for (const p of game.players) {
+    const relay = rows.some(p => p.passes)
+    for (const p of rows) {
       const row = document.createElement('li')
       const name = document.createElement('strong')
-      name.textContent = p.name + (p.bot ? ' · 电脑' : p.id === me ? ' · 你' : '')
+      name.textContent = p.name + (p.bot ? ' · 电脑' : p === mine ? ' · 你' : '')
       name.title = name.textContent
       const value = document.createElement('span')
       value.textContent = '运星 ' + p.score + (relay ? ' 传星 ' + p.passes : '') + ' 救援 ' + p.saves

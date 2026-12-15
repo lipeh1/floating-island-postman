@@ -79,6 +79,22 @@ describe('皇冠追逐', () => {
     expect(world.contest.results).toHaveLength(0)
     expect(world.crates.length).toBeGreaterThan(0)
   })
+
+  it('同名补位玩家不能继承冠军，下一局保留自己的参赛编号', () => {
+    const { world, one } = begin('crown')
+    world.contest.owner = one.id
+    one.score = crownSeconds / STEP - 1
+    advance(world, new Map())
+    world.players.shift()
+    const newcomer = seat(world, one.name, one.animal)!
+    expect(newcomer.id).toBe(one.id)
+    expect(newcomer.participantId).not.toBe(one.participantId)
+    expect(world.contest.results[0]!.participantId).toBe(one.participantId)
+    expect(chooseMode(world, 'paint')).toBe(true)
+    startRound(world)
+    expect(world.players[1]!.participantId).toBe(newcomer.participantId)
+    expect(seat(world, '第三人', 'cat')!.participantId).toBeGreaterThan(newcomer.participantId)
+  })
 })
 
 describe('彩岛争夺', () => {

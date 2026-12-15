@@ -1,6 +1,6 @@
 import { test, expect, type Page } from '@playwright/test'
 import { readFile } from 'node:fs/promises'
-import { animals } from '../src/game/archipelago'
+import { animals, LENGTH, STEP } from '../src/game/archipelago'
 import { advance, lobby, seat, startRound, type World } from '../src/game/party'
 import type { Packet } from '../src/game/partyProtocol'
 
@@ -238,10 +238,12 @@ test('重放八人获救快照，窄屏能保存整队合影并返回首页', as
   const game = lobby()
   for (let i = 0; i < 8; i++) seat(game, '同伴' + i, animals[i % animals.length]!)
   startRound(game)
-  game.phase = 'win'
-  game.time = 180
+  game.time = LENGTH - STEP
   game.total = game.goal
   game.players[0]!.passes = 3
+  advance(game, new Map())
+  game.players.pop()
+  seat(game, '新来的', 'bunny')
   await page.routeWebSocket('**/api/party', socket => {
     socket.onMessage(message => {
       if (JSON.parse(message.toString()).type !== 'enter') return
@@ -253,6 +255,7 @@ test('重放八人获救快照，窄屏能保存整队合影并返回首页', as
   await page.locator('#create').click()
   await expect(page.locator('#achievements li')).toHaveCount(8)
   await expect(page.locator('#achievements li').first()).toContainText('传星 3')
+  await expect(page.locator('#achievements li').last()).toContainText('同伴7')
   await expect(page.locator('#again')).toBeInViewport({ ratio: .99 })
   const file = page.waitForEvent('download')
   await page.locator('#savePhoto').click()

@@ -9,6 +9,7 @@ import {
 
 export interface Player extends Point {
   id: number
+  participantId: number
   name: string
   animal: Animal
   bot: boolean
@@ -38,6 +39,7 @@ export interface Player extends Point {
 }
 
 export interface Crate extends Point { owner: number }
+export type RescueResult = Pick<Player, 'participantId' | 'name' | 'animal' | 'bot' | 'score' | 'saves' | 'passes'>
 export interface Pickup extends Point {
   type: 'star' | 'gear' | 'gold' | 'shield' | 'speed'
   ready: number
@@ -48,7 +50,9 @@ export interface World {
   phase: 'lobby' | 'play' | 'win' | 'lost'
   time: number
   round: number
+  nextParticipantId: number
   players: Player[]
+  rescueResults: RescueResult[]
   schedule: EventName[]
   cracks: number[]
   crates: Crate[]
@@ -77,13 +81,20 @@ export function lightProgress(world: World) {
 export function lobby(mode: Mode = 'rescue', random = Math.random): World {
   return {
     mode, contest: contest(mode, random),
-    phase: 'lobby', time: 0, round: 0, players: [], schedule: [], cracks: [], pickups: [],
+    phase: 'lobby', time: 0, round: 0, nextParticipantId: 1, players: [], rescueResults: [],
+    schedule: [], cracks: [], pickups: [],
     crates: mode === 'rescue' ? crateSpawns.map(i => ({ ...hexes[i]!, owner: 0 })) : [],
     total: 0, goal: 0, repaired: 0,
   }
 }
 
-export type Identity = Pick<Player, 'id' | 'name' | 'animal' | 'bot' | 'online'>
+export type Identity = Pick<Player, 'id' | 'participantId' | 'name' | 'animal' | 'bot' | 'online'>
+
+export function resultFor<T extends Pick<Player, 'participantId'>>(rows: readonly T[], player: Player) {
+  // 两个入口分批更新，旧房间缺少参赛编号时只显示公共成绩。
+  if (player.participantId === undefined) return
+  return rows.find(row => row.participantId === player.participantId)
+}
 
 const startingPositions = [
   { x: 0, z: 1.36 }, { x: 1.54, z: .47 }, { x: -1.54, z: .47 }, { x: 0, z: -1.4 },
@@ -91,9 +102,9 @@ const startingPositions = [
 ]
 
 function makePlayer(profile: Identity): Player {
-  const { id, name, animal, bot, online } = profile
+  const { id, participantId, name, animal, bot, online } = profile
   return {
-    id, name, animal, bot, online, ...startingPositions[id - 1]!, y: 0, vx: 0, vy: 0, vz: 0, yaw: 0,
+    id, participantId, name, animal, bot, online, ...startingPositions[id - 1]!, y: 0, vx: 0, vy: 0, vz: 0, yaw: 0,
     hp: MAX_HP, star: 0, score: 0, saves: 0, passes: 0, hook: -1, wet: 0, shield: -4, boost: -4,
     dash: -4, nextDash: -4, nextSkill: -4, splash: -4, flash: -4, emote: null, emoteEnd: -4,
   }
@@ -103,7 +114,8 @@ export function seat(world: World, name: string, animal: Animal, bot = false) {
   if (world.players.length >= LIMIT) return
   let id = 1
   while (world.players.some(p => p.id === id)) id++
-  const player = makePlayer({ id, name, animal, bot, online: true })
+  // 座号可复用，参赛编号在房间存续期间唯一。重连沿用原玩家，不会再次入座。
+  const player = makePlayer({ id, participantId: world.nextParticipantId++, name, animal, bot, online: true })
   if (world.phase === 'play') {
     Object.assign(player, startingPositions[(id - 1) % 4])
     player.shield = world.time + 4
@@ -134,18 +146,25 @@ function starSite(world: World, w: Weather, random: () => number): Point {
   return { x: h.x + .92 * sign, z: h.z + .32 * (random() - .5) }
 }
 
+function resetRound(world: World, mode: Mode, random = Math.random) {
+  const { round, nextParticipantId, players } = world
+  Object.assign(world, lobby(mode, random), { round, nextParticipantId, players: players.map(makePlayer) })
+}
+
 export function chooseMode(world: World, mode: Mode) {
   if (world.phase === 'play' || (world.phase === 'lobby' && world.mode === mode)) return false
-  Object.assign(world, lobby(mode), { round: world.round, players: world.players.map(makePlayer) })
+  resetRound(world, mode)
   return true
 }
 
 export function startRound(world: World, random = Math.random) {
   if (world.phase === 'play' || !world.players.some(p => p.online && !p.bot)) return false
-  const crew = world.players.map(makePlayer)
-  const people = crew.filter(p => p.online && !p.bot).length
-  Object.assign(world, lobby(world.mode, random), { phase: 'play', players: crew, time: -3, round: world.round + 1 })
+  resetRound(world, world.mode, random)
+  world.phase = 'play'
+  world.time = -3
+  world.round++
   if (world.mode !== 'rescue') return true
+  const people = world.players.filter(p => p.online && !p.bot).length
   const deck = shuffled(events, random)
   const cracks = shuffled([0, 2, 3, 4, 5, 6, 8, 10, 12, 13, 14, 15, 16, 17, 18], random).slice(0, 6)
   Object.assign(world, { schedule: deck, cracks, goal: (2 + Math.ceil(people * 1.75)) * events.length })
@@ -412,8 +431,13 @@ export function advance(world: World, inputs: Map<number, Input>, random = Math.
   if (world.mode !== 'rescue') return resolveContest(world, runners)
   // 先处理完所有人的传星和移动，再结算金圈。最后一帧接力也不受座位顺序影响。
   for (const p of runners) reward(world, p, w, random)
-  if (!world.players.some(p => p.online && p.hp)) world.phase = 'lost'
-  else if (world.time >= LENGTH) world.phase = world.total >= world.goal ? 'win' : 'lost'
+  const alive = world.players.some(p => p.online && p.hp)
+  if (alive && world.time < LENGTH) return
+  world.phase = alive && world.total >= world.goal ? 'win' : 'lost'
+  // 终场只取一次名单，后续入退房、掉线和动画延迟都不会改变成绩或合影。
+  world.rescueResults = world.players.filter(p => p.online)
+    .map(({ participantId, name, animal, bot, score, saves, passes }) =>
+      ({ participantId, name, animal, bot, score, saves, passes }))
 }
 
 function nearest<T extends Point>(p: Point, points: T[]) {

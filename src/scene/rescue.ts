@@ -19,13 +19,13 @@ export function rescue(copy: Copy) {
   paper.frustumCulled = false
   for (let i = 0; i < paper.count; i++) paper.setColorAt(i, new Color(crewColors[i % 8]!))
   root.add(paper)
-  let last: World['players'] | undefined
+  let last: World['rescueResults'] | undefined
   let arrival = 0
   function reset() { last = undefined }
   function update(game: World, t: number, reduced: boolean) {
     // 救援时只让实际参加本局的伙伴上台。
     if (!last) {
-      last = game.players.filter(p => p.online)
+      last = game.rescueResults
       arrival = t
       actors.splice(0).forEach(a => root.remove(a.root))
       feet.forEach(foot => { foot.visible = false })

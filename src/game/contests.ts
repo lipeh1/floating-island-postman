@@ -13,6 +13,7 @@ export const highGate = (passed: number) => passed % 4 === 2
 
 export interface Standing {
   id: number
+  participantId: number
   name: string
   bot: boolean
   score: number
@@ -42,9 +43,9 @@ export function contest(mode: Mode, random = Math.random): Contest {
 export function standings(world: World): Standing[] {
   const sorted = world.players.filter(p => p.online).sort((a, b) => b.score - a.score || a.id - b.id)
   let rank = 0
-  return sorted.map(({ id, name, bot, score }, index) => {
+  return sorted.map(({ id, participantId, name, bot, score }, index) => {
     if (sorted[index - 1]?.score !== score) rank = index + 1
-    return { id, name, bot, score, rank }
+    return { id, participantId, name, bot, score, rank }
   })
 }
 

@@ -5,7 +5,7 @@ import { gamePath } from '../paths'
 import { companions } from '../content/party'
 import { animals, weatherAt, type Animal } from '../game/archipelago'
 import type { Mode } from '../game/contests'
-import { interaction } from '../game/party'
+import { interaction, resultFor } from '../game/party'
 import { codePattern, cleanName } from '../game/partyProtocol'
 import { roomService } from '../game/partySites'
 import { createPartyScene } from '../scene/partyScene'
@@ -249,7 +249,7 @@ byId('invite').onclick = async () => {
 }
 byId('selectLink').onclick = () => shareText.select()
 byId('savePhoto').onclick = () => {
-  if (!scene || session?.game.phase !== 'win') return
+  if (!scene || session?.game.phase !== 'win' || !resultFor(session.game.rescueResults, session.local)) return
   const note = byId('savedPhoto')
   const failed = () => {
     note.textContent = '没能保存合影，请检查浏览器的下载设置后重试。'

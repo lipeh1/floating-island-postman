@@ -117,6 +117,12 @@ export function online(profile: Profile, code: string, hooks: Connection) {
   function sync(game: World, host: number) {
     const p = game.players.find(p => p.id === id)
     if (!p) return
+    // 旧房间没有终场名单，沿用首次收到的终场快照，避免合影与成绩单不一致。
+    if (!game.rescueResults && game.mode === 'rescue' && (game.phase === 'win' || game.phase === 'lost')) {
+      const previous = session?.game
+      game.rescueResults = previous?.round === game.round && previous.rescueResults?.length
+        ? previous.rescueResults : game.players.filter(player => player.online)
+    }
     // 老房间只回传兼容外观，本机仍展示自己选中的角色。
     if (p.animal === classicAnimal(profile.animal)) p.animal = profile.animal
     if (!session) {

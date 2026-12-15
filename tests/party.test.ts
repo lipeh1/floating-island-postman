@@ -42,6 +42,26 @@ it('倒计时后开局，事件每局各一次，结算只发生一次，支持�
   expect(g.phase).toBe('lost')
 })
 
+it.each(['win', 'lost'])('救援结算 %s 固定合影和成绩名单，换人不改写，重开清空', phase => {
+  const game = play()
+  game.time = LENGTH - STEP
+  if (phase === 'win') game.total = game.goal
+  const first = game.players[0]!
+  Object.assign(first, { passes: 2, saves: 3, score: 5 })
+  step(game)
+  expect(game.phase).toBe(phase)
+  game.players.shift()
+  first.score = 0
+  const newcomer = seat(game, first.name, 'chick')!
+  expect(game.rescueResults).toHaveLength(2)
+  expect(game.rescueResults[0]).toMatchObject({
+    participantId: first.participantId, animal: first.animal, score: 5, passes: 2, saves: 3,
+  })
+  expect(game.rescueResults.some(p => p.participantId === newcomer.participantId)).toBe(false)
+  startRound(game)
+  expect(game.rescueResults).toHaveLength(0)
+})
+
 it('19 块六角草地覆盖中心与邻边，岛外会掉落，倒地能扶起', () => {
   expect(hexes).toHaveLength(19)
   hexes.forEach((point, i) => expect(tileAt(point)).toBe(i))
