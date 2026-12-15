@@ -38,7 +38,9 @@ async function connect(url: string, room = '', token?: string) {
 it('只解析合法昵称、角色和操作，客户端不能自报坐标、结算和奖励', () => {
   expect(readCommand(JSON.stringify({ type: 'enter', name: '<岛主>🍃', room: '', animal: 'cat' })))
     .toMatchObject({ name: '岛主' })
+  const profile = { type: 'enter', name: '小鱼', animal: 'chick' }
   for (const invalid of ['bad', null, { type: 'enter', room: '' }, { type: 'award' },
+    { ...profile, room: '', token: 'old-seat' }, { ...profile, room: 'ABCDEF', token: false },
     { type: 'input', input: { x: 10, z: 1 } }, { type: 'input', input: { x: 0, z: '0' } }]) {
     expect(readCommand(JSON.stringify(invalid))).toBeNull()
   }

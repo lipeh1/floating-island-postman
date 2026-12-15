@@ -20,7 +20,8 @@ export function readCommand(source: string): Command | null {
     if (!msg || typeof msg !== 'object') return null
     if (msg.type === 'enter') {
       if (typeof msg.name !== 'string' || typeof msg.room !== 'string' || !animals.includes(msg.animal)
-        || (msg.room && !codePattern.test(msg.room)) || (msg.token && typeof msg.token !== 'string')) return null
+        || (msg.room && !codePattern.test(msg.room))
+        || (msg.token !== undefined && (!msg.room || typeof msg.token !== 'string' || !msg.token))) return null
       return { type: 'enter', room: msg.room, name: cleanName(msg.name), animal: msg.animal, token: msg.token }
     }
     if (msg.type === 'start' || msg.type === 'leave') return { type: msg.type }
